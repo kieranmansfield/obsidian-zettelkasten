@@ -1,4 +1,4 @@
-import { AbstractInputSuggest, TFolder, getAllTags, type App } from 'obsidian'
+import { AbstractInputSuggest, TFolder, getAllTags, getIconIds, setIcon, type App } from 'obsidian'
 
 /** Autocomplete for a text input; `source` gets the lower-cased query */
 export class TextSuggest extends AbstractInputSuggest<string> {
@@ -89,4 +89,29 @@ export const searchQueries = (app: App) => (query: string) => {
   if (/(^| )path:/.test(query)) files.forEach((f) => out.add(`path:${f.path}`))
   if (/(^| )file:/.test(query)) files.forEach((f) => out.add(`file:${f.basename}`))
   return matching(out, query, 20)
+}
+
+/** Every frontmatter property used in the vault */
+export const propertyNames = (app: App) => (query: string) => {
+  const files = app.vault.getMarkdownFiles()
+  const keys = files.flatMap((f) =>
+    Object.keys(app.metadataCache.getFileCache(f)?.frontmatter ?? {})
+  )
+  return matching([...new Set(keys)].sort(), query, 20)
+}
+
+/** Lucide icon names, each shown with its icon */
+export class IconSuggest extends TextSuggest {
+  constructor(app: App, inputEl: HTMLInputElement, onPick: (value: string) => void) {
+    const icons = getIconIds().map((id) => id.replace(/^lucide-/, ''))
+    super(app, inputEl, (query) => matching(icons, query, 30), onPick)
+  }
+
+  // Called by Obsidian's suggest popover
+  // fallow-ignore-next-line unused-class-member
+  renderSuggestion(value: string, el: HTMLElement): void {
+    el.addClass('zk-icon-suggestion')
+    setIcon(el.createSpan(), value)
+    el.createSpan({ text: value })
+  }
 }

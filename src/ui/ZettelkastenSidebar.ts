@@ -169,16 +169,17 @@ export class ZettelkastenSidebar extends ItemView {
     if (section.path !== undefined) headerEl.setAttribute('data-path', section.path)
     headerEl.toggleClass('is-active', !!section.active)
 
-    const chevronEl = createDiv({ cls: 'tree-item-icon collapse-icon' })
+    const chevronEl = headerEl.createDiv({ cls: 'tree-item-icon collapse-icon' })
     if (section.collapsible) setIcon(chevronEl, 'right-triangle')
     else chevronEl.addClass('zk-chevron-hidden') // keeps the spacing
-    const iconEl = createDiv({ cls: 'zk-section-icon' })
+    const iconEl = headerEl.createDiv({ cls: 'zk-section-icon' })
     setIcon(iconEl, section.icon)
-    const nameEl = createDiv({
+    const nameEl = headerEl.createDiv({
       cls: 'tree-item-inner nav-folder-title-content',
       text: section.name,
     })
-    headerEl.append(...headerParts(chevronEl, iconEl, nameEl, section.count))
+    // Re-append in display order
+    headerEl.append(...headerParts(headerEl, chevronEl, iconEl, nameEl, section.count))
 
     const contentEl = itemEl.createDiv({ cls: 'tree-item-children nav-folder-children' })
     const setCollapsed = (value: boolean) => {
@@ -472,6 +473,7 @@ export class ZettelkastenSidebar extends ItemView {
 
 /** Heading parts in display order: mobile puts the chevron last; the count goes after the name */
 function headerParts(
+  headerEl: HTMLElement,
   chevronEl: HTMLElement,
   iconEl: HTMLElement,
   nameEl: HTMLElement,
@@ -479,7 +481,7 @@ function headerParts(
 ): HTMLElement[] {
   const parts = [iconEl, nameEl]
   if (count !== undefined) {
-    const flair = createDiv({ cls: 'tree-item-flair-outer' })
+    const flair = headerEl.createDiv({ cls: 'tree-item-flair-outer' })
     flair.createSpan({ cls: 'tree-item-flair', text: String(count) })
     parts.push(flair)
   }

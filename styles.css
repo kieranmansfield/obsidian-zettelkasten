@@ -725,3 +725,30 @@ body.is-phone .sequence-grid {
 .zettelkasten-sidebar .zk-nested .zk-indent-item {
   padding-inline-start: 52px !important;
 }
+
+/* Property groups modal */
+.zk-property-groups .zk-icon-preview {
+  display: flex;
+  color: var(--icon-color);
+}
+
+.zk-icon-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+/* Phones: field under its label, full width, so inputs aren't squeezed */
+.is-phone .zk-property-groups .setting-item:not(.setting-item-heading) {
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.is-phone .zk-property-groups .setting-item:not(.setting-item-heading) .setting-item-control {
+  flex: 1 1 100%;
+}
+
+.is-phone .zk-property-groups .setting-item-control input[type='text'] {
+  flex: 1;
+  font-size: var(--font-ui-medium);
+}

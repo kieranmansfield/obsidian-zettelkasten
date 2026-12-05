@@ -1,10 +1,11 @@
-import { Modal, Setting, type App } from 'obsidian'
+import { Modal, Setting, SettingGroup, setIcon, type App } from 'obsidian'
 import type { PropertyGroup } from '../base/settings'
 import type SettingsManager from '../settings/SettingsManager'
+import { IconSuggest, TextSuggest, propertyNames } from './TextSuggest'
 
 const KEY = 'zettelkastenSidebar.propertyGroups'
 
-/** Edit the sidebar's property groups: a name, a property and an icon each */
+/** Edit the sidebar's property groups: one titled block per group, a labelled row per field */
 export class PropertyGroupsModal extends Modal {
   private settings: SettingsManager
 
@@ -27,44 +28,21 @@ export class PropertyGroupsModal extends Modal {
   }
 
   /** Save one field of one group without redrawing, so typing keeps focus */
-  private edit(i: number, field: keyof PropertyGroup) {
-    return (value: string) => {
-      const groups = this.groups()
-      groups[i] = { ...groups[i], [field]: value }
-      void this.save(groups)
-    }
+  private async edit(i: number, field: keyof PropertyGroup, value: string): Promise<void> {
+    const groups = this.groups()
+    groups[i] = { ...groups[i], [field]: value }
+    await this.save(groups)
   }
 
   private render(): void {
     const { contentEl } = this
     contentEl.empty()
+    contentEl.addClass('zk-property-groups')
     contentEl.createEl('p', {
       cls: 'setting-item-description',
-      text: 'Each group is a sidebar section listing the values of one property, such as theme, domain or epistemic-type, with the notes under each value. Linked values open their note.',
+      text: 'Each group adds a sidebar section that lists the values of one property, with the notes under each value. Linked values open their note.',
     })
-
-    this.groups().forEach((group, i) => {
-      new Setting(contentEl)
-        .addText((t) =>
-          t.setPlaceholder('Name').setValue(group.name).onChange(this.edit(i, 'name'))
-        )
-        .addText((t) =>
-          t.setPlaceholder('Property').setValue(group.property).onChange(this.edit(i, 'property'))
-        )
-        .addText((t) =>
-          t.setPlaceholder('Icon').setValue(group.icon).onChange(this.edit(i, 'icon'))
-        )
-        .addExtraButton((b) =>
-          b
-            .setIcon('trash')
-            .setTooltip('Remove group')
-            .onClick(async () => {
-              await this.save(this.groups().filter((_, j) => j !== i))
-              this.render()
-            })
-        )
-    })
-
+    this.groups().forEach((group, i) => this.renderGroup(group, i))
     new Setting(contentEl).addButton((b) =>
       b
         .setButtonText('Add group')
@@ -74,5 +52,64 @@ export class PropertyGroupsModal extends Modal {
           this.render()
         })
     )
+  }
+
+  private renderGroup(group: PropertyGroup, i: number): void {
+    const heading = (name: string) => name.trim() || `Group ${i + 1}`
+    const block = new SettingGroup(this.contentEl).setHeading(heading(group.name))
+    block.addExtraButton((b) =>
+      b
+        .setIcon('trash')
+        .setTooltip('Remove group')
+        .onClick(async () => {
+          await this.save(this.groups().filter((_, j) => j !== i))
+          this.render()
+        })
+    )
+
+    let nameInput: HTMLInputElement | undefined
+    const setName = (value: string) => {
+      block.setHeading(heading(value))
+      void this.edit(i, 'name', value)
+    }
+    block.addSetting((s) => {
+      s.setName('Name')
+        .setDesc('Section heading in the sidebar')
+        .addText((t) => {
+          nameInput = t.inputEl
+          t.setPlaceholder('Themes').setValue(group.name).onChange(setName)
+        })
+    })
+    block.addSetting((s) => {
+      s.setName('Property')
+        .setDesc('Frontmatter property whose values become subsections')
+        .addText((t) => {
+          t.setPlaceholder('For example: theme')
+            .setValue(group.property)
+            .onChange((v) => void this.edit(i, 'property', v))
+          // Picking a property names an unnamed group after it
+          new TextSuggest(this.app, t.inputEl, propertyNames(this.app), (v) => {
+            void this.edit(i, 'property', v)
+            if (nameInput && !nameInput.value.trim()) {
+              nameInput.value = v.charAt(0).toUpperCase() + v.slice(1)
+              setName(nameInput.value)
+            }
+          })
+        })
+    })
+    block.addSetting((s) => {
+      s.setName('Icon').setDesc('Lucide icon name')
+      const preview = s.controlEl.createDiv({ cls: 'zk-icon-preview' })
+      const show = (icon: string) => setIcon(preview, icon || 'tags')
+      show(group.icon)
+      s.addText((t) => {
+        const set = (v: string) => {
+          show(v)
+          void this.edit(i, 'icon', v)
+        }
+        t.setPlaceholder('For example: tags').setValue(group.icon).onChange(set)
+        new IconSuggest(this.app, t.inputEl, set)
+      })
+    })
   }
 }

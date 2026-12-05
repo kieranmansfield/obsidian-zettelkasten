@@ -39,10 +39,10 @@ function renderZettelSuggestion(app: App, value: FuzzyMatch<ZettelItem>, el: HTM
   const [first] = value.match.matches
   const text = titleEl.firstChild
   if (first && text) {
-    const range = new Range()
+    const range = titleEl.doc.createRange()
     range.setStart(text, first[0])
     range.setEnd(text, first[1])
-    range.surroundContents(activeDocument.createEl('b'))
+    range.surroundContents(titleEl.doc.createElement('b'))
   }
 }
 
@@ -89,7 +89,7 @@ export class ZettelSuggester extends FuzzySuggestModal<ZettelItem> {
     this.inputEl.dispatchEvent(event)
 
     // Like the quick switcher, nothing is selected until an arrow key is pressed
-    activeWindow.setTimeout(() => {
+    this.modalEl.win.setTimeout(() => {
       if (!this.hasInteracted) {
         this.modalEl.querySelector('.suggestion-item.is-selected')?.removeClass('is-selected')
       }
