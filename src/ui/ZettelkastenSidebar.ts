@@ -15,7 +15,8 @@ import { openNoteSequencesView } from './NoteSequencesView'
 import { onFileChanges } from './viewEvents'
 import { sidebarAreas, type MenuItem } from './sidebarAreas'
 import { getFileTitle, isInFolder, matchesFilter } from 'src/base/fileHelpers'
-import type { Bookmark } from 'src/base/settings'
+import type { Bookmark, PropertyGroup } from 'src/base/settings'
+import { groupByProperty, type PropertyValue } from 'src/base/propertyGroups'
 
 export const VIEW_TYPE_ZETTELKASTEN = 'zettelkasten-view'
 
@@ -43,6 +44,12 @@ interface SectionOptions {
   onOpen?: () => void
   path?: string
   active?: boolean
+  /** Collapse state key when names repeat (defaults to the name) */
+  key?: string
+  /** Start collapsed until the user opens it */
+  startCollapsed?: boolean
+  /** Number shown after the name */
+  count?: number
 }
 
 /**
@@ -129,6 +136,9 @@ export class ZettelkastenSidebar extends ItemView {
     for (const item of sidebarAreas(this.app, this.plugin.getSettingsManager()))
       this.createMenuItem(container, item)
 
+    const view = this.plugin.getSettingsManager().get('zettelkastenSidebar')
+    for (const group of view.propertyGroups ?? []) this.createPropertyGroup(container, group)
+
     this.createBookmarksSection(container)
 
     const sequenceSettings = this.plugin.getSettingsManager().get('noteSequences')
@@ -147,7 +157,10 @@ export class ZettelkastenSidebar extends ItemView {
    * and its children container, collapsed state kept per section name
    */
   private renderSection(container: HTMLElement, section: SectionOptions): HTMLElement {
-    const collapsed = section.collapsible && this.collapsedSections.has(section.name)
+    // collapsedSections holds the sections whose state differs from where they start
+    const key = section.key ?? section.name
+    const startCollapsed = !!section.startCollapsed
+    const collapsed = section.collapsible && this.collapsedSections.has(key) !== startCollapsed
     const itemEl = container.createDiv({ cls: 'tree-item nav-folder' })
     const headerEl = itemEl.createDiv({
       cls: 'tree-item-self nav-folder-title is-clickable mod-collapsible zk-indent-section',
@@ -165,9 +178,7 @@ export class ZettelkastenSidebar extends ItemView {
       cls: 'tree-item-inner nav-folder-title-content',
       text: section.name,
     })
-    headerEl.append(
-      ...(Platform.isMobile ? [iconEl, nameEl, chevronEl] : [chevronEl, iconEl, nameEl])
-    )
+    headerEl.append(...headerParts(chevronEl, iconEl, nameEl, section.count))
 
     const contentEl = itemEl.createDiv({ cls: 'tree-item-children nav-folder-children' })
     const setCollapsed = (value: boolean) => {
@@ -179,8 +190,8 @@ export class ZettelkastenSidebar extends ItemView {
 
     const toggle = () => {
       if (!section.collapsible) return section.onOpen?.()
-      const nowCollapsed = !this.collapsedSections.delete(section.name)
-      if (nowCollapsed) this.collapsedSections.add(section.name)
+      if (!this.collapsedSections.delete(key)) this.collapsedSections.add(key)
+      const nowCollapsed = this.collapsedSections.has(key) !== startCollapsed
       setCollapsed(nowCollapsed)
       this.saveCollapsedSections()
     }
@@ -319,6 +330,49 @@ export class ZettelkastenSidebar extends ItemView {
     })
   }
 
+  /** A user-defined section: one subsection per value of the property, each listing its notes */
+  private createPropertyGroup(container: HTMLElement, group: PropertyGroup): void {
+    if (!group.name.trim() || !group.property.trim()) return
+    const values = groupByProperty(
+      this.app,
+      this.app.vault.getMarkdownFiles(),
+      group.property.trim()
+    )
+    const contentEl = this.renderSection(container, {
+      name: group.name,
+      key: `group:${group.name}`,
+      icon: group.icon || 'tags',
+      collapsible: values.length > 0,
+      count: values.length,
+    })
+    contentEl.addClass('zk-nested')
+    for (const value of values) {
+      const valueEl = this.renderSection(contentEl, this.valueSection(group, value))
+      this.displayFiles(valueEl, value.files)
+    }
+  }
+
+  /** A property value's subsection; a linked value (e.g. a theme note) opens its note */
+  private valueSection(group: PropertyGroup, value: PropertyValue): SectionOptions {
+    const base = {
+      name: value.label,
+      key: `group:${group.name}:${value.link ?? value.label}`,
+      icon: 'dot',
+      collapsible: true,
+      startCollapsed: true,
+      count: value.files.length,
+    }
+    const target = value.link && this.app.metadataCache.getFirstLinkpathDest(value.link, '')
+    if (!target) return base
+    return {
+      ...base,
+      icon: 'file-text',
+      path: target.path,
+      active: this.app.workspace.getActiveFile()?.path === target.path,
+      onOpen: () => void this.app.workspace.getLeaf(false).openFile(target),
+    }
+  }
+
   /** Saved bookmarks; with none, the heading adds the first one */
   private createBookmarksSection(container: HTMLElement): void {
     const view = this.plugin.getSettingsManager().get('zettelkastenSidebar')
@@ -414,4 +468,20 @@ export class ZettelkastenSidebar extends ItemView {
   async onClose(): Promise<void> {
     this.scheduleRefresh.cancel()
   }
+}
+
+/** Heading parts in display order: mobile puts the chevron last; the count goes after the name */
+function headerParts(
+  chevronEl: HTMLElement,
+  iconEl: HTMLElement,
+  nameEl: HTMLElement,
+  count?: number
+): HTMLElement[] {
+  const parts = [iconEl, nameEl]
+  if (count !== undefined) {
+    const flair = createDiv({ cls: 'tree-item-flair-outer' })
+    flair.createSpan({ cls: 'tree-item-flair', text: String(count) })
+    parts.push(flair)
+  }
+  return Platform.isMobile ? [...parts, chevronEl] : [chevronEl, ...parts]
 }

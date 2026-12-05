@@ -1,5 +1,5 @@
 import { ItemView, WorkspaceLeaf, TFile, setIcon } from 'obsidian'
-import type { SequenceNode } from '../base/noteSequence'
+import { ancestorIds, type SequenceNode } from '../base/noteSequence'
 import type NoteSequenceService from '../service/noteSequence.service'
 import { getFileTitle } from '../base/fileHelpers'
 import { onFileChanges } from './viewEvents'
@@ -16,6 +16,8 @@ export class SequenceNavigatorView extends ItemView {
   private sequenceService: NoteSequenceService
   private currentFile: TFile | null = null
   private collapsedNodes: Set<string> = new Set()
+  /** The current note's ancestors: never shown collapsed, so the current note stays visible */
+  private currentPath: Set<string> = new Set()
 
   constructor(leaf: WorkspaceLeaf, sequenceService: NoteSequenceService) {
     super(leaf)
@@ -46,7 +48,7 @@ export class SequenceNavigatorView extends ItemView {
   }
 
   getDisplayText(): string {
-    return 'Sequence navigator'
+    return 'Note sequence inspector'
   }
 
   getIcon(): string {
@@ -105,53 +107,52 @@ export class SequenceNavigatorView extends ItemView {
     })
 
     // Render the full tree including the root/parent
-    this.renderNode(treeContainer, root, 0)
+    this.currentPath = new Set(ancestorIds(root, this.currentFile?.path ?? ''))
+    this.renderNode(treeContainer, root)
+    treeContainer.querySelector('.tree-item-self.is-active')?.scrollIntoView({ block: 'nearest' })
   }
 
-  private renderNode(container: HTMLElement, node: SequenceNode, depth: number): void {
-    const treeItem = container.createDiv({ cls: 'tree-item nav-file' })
-    treeItem.toggleClass('is-active', this.currentFile?.path === node.file.path)
-    const self = treeItem.createDiv({
-      cls: 'tree-item-self nav-file-title',
-      attr: { style: `padding-left: ${depth * 20 + 4}px` },
-    })
-
+  /** One row in file-explorer style; nesting, indent guides and the active highlight are Obsidian's */
+  private renderNode(container: HTMLElement, node: SequenceNode): void {
     const hasChildren = node.children.length > 0
-    const collapsed = this.collapsedNodes.has(node.zettelId)
-    if (hasChildren) {
-      const chevron = self.createDiv({
-        cls: 'tree-item-icon collapse-icon nav-folder-collapse-indicator',
-      })
-      setIcon(chevron, collapsed ? 'chevron-right' : 'chevron-down')
-      chevron.addEventListener('click', (e) => {
-        e.stopPropagation()
-        this.toggleCollapse(node)
-      })
-    } else {
-      // Empty space for alignment
-      self.createDiv({ cls: 'tree-item-icon', attr: { style: 'width: 16px;' } })
-    }
+    const collapsed = hasChildren && this.isCollapsed(node)
+    const kind = hasChildren ? 'nav-folder' : 'nav-file'
+    const treeItem = container.createDiv({ cls: ['tree-item', kind] })
+    treeItem.toggleClass('is-collapsed', collapsed)
+    const self = treeItem.createDiv({
+      cls: ['tree-item-self', 'is-clickable', `${kind}-title`],
+      attr: { 'data-path': node.file.path },
+    })
+    self.toggleClass('mod-collapsible', hasChildren)
+    self.toggleClass('is-active', this.currentFile?.path === node.file.path)
 
-    // File icon only on the root
-    if (depth === 0) setIcon(self.createDiv({ cls: 'tree-item-icon nav-file-title-icon' }), 'file')
-
+    if (hasChildren) this.renderChevron(self, node, collapsed)
     self.createDiv({
       cls: 'tree-item-inner nav-file-title-content',
       text: getFileTitle(this.app, node.file),
     })
-
-    // Left button opens the note
-    self.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return
-      e.preventDefault()
-      e.stopPropagation()
-      void this.app.workspace.getLeaf(false).openFile(node.file)
-    })
+    self.addEventListener('click', () => void this.app.workspace.getLeaf(false).openFile(node.file))
 
     if (hasChildren && !collapsed) {
       const children = treeItem.createDiv({ cls: 'tree-item-children nav-folder-children' })
-      for (const child of node.children) this.renderNode(children, child, depth + 1)
+      for (const child of node.children) this.renderNode(children, child)
     }
+  }
+
+  /** Folded by the user, unless the current note is inside */
+  private isCollapsed(node: SequenceNode): boolean {
+    return this.collapsedNodes.has(node.zettelId) && !this.currentPath.has(node.zettelId)
+  }
+
+  private renderChevron(self: HTMLElement, node: SequenceNode, collapsed: boolean): void {
+    const chevron = self.createDiv({ cls: 'tree-item-icon collapse-icon' })
+    chevron.toggleClass('is-collapsed', collapsed)
+    setIcon(chevron, 'right-triangle')
+    // The row opens its note; the chevron only folds
+    chevron.addEventListener('click', (e) => {
+      e.stopPropagation()
+      this.toggleCollapse(node)
+    })
   }
 
   private toggleCollapse(node: SequenceNode): void {

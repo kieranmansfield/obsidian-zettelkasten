@@ -153,6 +153,7 @@ const DEFAULT_ZETTELKASTEN_SIDEBAR_SETTINGS: ZettelkastenSidebarSettings = {
   indexFilterTag: '',
   projectsFilterTag: '',
   bookmarks: [],
+  propertyGroups: [],
 }
 
 /**

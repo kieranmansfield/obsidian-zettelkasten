@@ -70,3 +70,13 @@ export function buildSequence(root: TFile, files: TFile[]): NoteSequence {
   }
   return { root: build(root, rootId, 0), allNodes }
 }
+
+/** IDs of the nodes above the note at `path`, root first; empty when it isn't in the tree */
+export function ancestorIds(node: SequenceNode, path: string): string[] {
+  if (node.file.path === path) return []
+  for (const child of node.children) {
+    const below = ancestorIds(child, path)
+    if (below.length || child.file.path === path) return [node.zettelId, ...below]
+  }
+  return []
+}

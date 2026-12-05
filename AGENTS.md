@@ -114,7 +114,7 @@ Where the zettelkasten, zettelkasten-organizer and notecard-system skills differ
 - **D1** Zettel IDs stay a 17-digit timestamp plus Folgezettel segments, first in the filename (no kebab-case filenames, no `id` property, no ID-free statement filenames).
 - **D2** Folgezettel sequences, structure notes and the Index stay; every parent link should carry a reason.
 - **D3** The configured zettel marker is to be stamped as a `type` property in every detection mode (default `type: permanent`), fleeting notes get `type: fleeting`, literature keeps `type: literature`. Not built yet.
-- **D4** No fixed Themes area. Instead: user-defined sidebar filters by property (themes, info types, domains…), each defined by the user. Not built yet.
+- **D4** No fixed Themes area. Instead: user-defined sidebar filters by property (themes, info types, domains…), each defined by the user. Built as property groups: `zettelkastenSidebar.propertyGroups` (name, property, icon), edited in Settings → Sidebar → Property groups; values and their notes come from `groupByProperty` in `src/base/propertyGroups.ts`, and linked values open their note.
 
 ## Agent Interaction Guidelines
 

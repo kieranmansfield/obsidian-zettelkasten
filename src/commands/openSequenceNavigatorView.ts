@@ -2,19 +2,19 @@ import type { CommandFactory } from '../base/command'
 import { VIEW_TYPE_SEQUENCE_NAVIGATOR } from '../ui/SequenceNavigatorView'
 
 /**
- * Command: Open Sequence Navigator Sidebar
+ * Command: Open Note Sequence Inspector Sidebar
  *
- * Opens the Sequence Navigator sidebar view showing current note's sequence
+ * Opens the note sequence inspector: the current note's whole sequence, the note highlighted
  */
 export const openSequenceNavigatorViewCommand: CommandFactory = (context) => {
   return {
     id: 'open-sequence-navigator-view',
-    name: 'Open Sequence Navigator Sidebar',
+    name: 'Open Note Sequence Inspector Sidebar',
     icon: 'layers',
 
     metadata: {
       category: 'note-sequences',
-      description: "Open sidebar showing current note's sequence tree",
+      description: "Open sidebar showing current note's whole sequence, the note highlighted",
     },
 
     execute: async () => {

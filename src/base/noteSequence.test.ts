@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { App, TFile } from 'obsidian'
-import { buildSequence, findChildren, findRootFile } from './noteSequence'
+import {
+  ancestorIds,
+  buildSequence,
+  findChildren,
+  findRootFile,
+  type SequenceNode,
+} from './noteSequence'
 import NoteSequenceService from '../service/noteSequence.service'
 
 // obsidian has no runtime code outside the app
@@ -90,5 +96,26 @@ describe('noteSequence service: only zettels join a sequence', () => {
     expect(s.siblings(f(T)).map((x) => x.basename)).toEqual([T])
     expect(s.isZettel(card)).toBe(false)
     expect(s.isZettel(files[1])).toBe(true)
+  })
+})
+
+const seqNode = (id: string, children: SequenceNode[] = []): SequenceNode => ({
+  file: { path: `${id}.md` } as TFile,
+  zettelId: id,
+  level: 0,
+  children,
+})
+
+describe('ancestorIds', () => {
+  const tree = seqNode('a', [seqNode('a1', [seqNode('a1a')]), seqNode('a2')])
+
+  it('lists the ancestors root first', () => {
+    expect(ancestorIds(tree, 'a1a.md')).toEqual(['a', 'a1'])
+    expect(ancestorIds(tree, 'a2.md')).toEqual(['a'])
+  })
+
+  it('is empty for the root and for notes outside the tree', () => {
+    expect(ancestorIds(tree, 'a.md')).toEqual([])
+    expect(ancestorIds(tree, 'b.md')).toEqual([])
   })
 })

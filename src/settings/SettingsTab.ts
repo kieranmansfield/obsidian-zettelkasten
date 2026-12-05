@@ -13,6 +13,7 @@ import { getIn } from '../base/objectPath'
 import { TextSuggest, tagNames } from '../ui/TextSuggest'
 import { ImportExportModal } from '../ui/ImportExportModal'
 import { CommandsModal } from '../ui/CommandsModal'
+import { PropertyGroupsModal } from '../ui/PropertyGroupsModal'
 import { DEFAULT_SETTINGS } from '../settings/DefaultSettings'
 
 interface NoteTypePage {
@@ -372,6 +373,12 @@ export default class SettingsTab extends PluginSettingTab {
                   ],
                 },
               ],
+            },
+            {
+              name: 'Property groups',
+              desc: 'Sections that group notes by a property you choose: themes, info types, domains…',
+              action: () =>
+                new PropertyGroupsModal(this.app, this.plugin.getSettingsManager()).open(),
             },
             {
               type: 'page',

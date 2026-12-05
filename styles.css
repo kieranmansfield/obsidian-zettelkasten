@@ -542,7 +542,7 @@ body.is-phone .sequence-grid {
   flex: 1;
 }
 
-/* Sequence Navigator View */
+/* Note Sequence Inspector View */
 .sequence-navigator-view {
   padding: 0;
 }
@@ -554,40 +554,15 @@ body.is-phone .sequence-grid {
   font-size: 14px;
 }
 
-/* Use Obsidian's file explorer styles for consistency */
+/* Rows, nesting and the active highlight use Obsidian's own tree styles */
 .sequence-navigator-view .nav-files-container {
-  padding: 10px 0;
+  padding: var(--size-4-2) var(--size-4-1);
 }
 
-.sequence-navigator-view .tree-item {
-  width: 100%;
-}
-
+/* Roomier rows than the file explorer; the left gutter (chevron) is untouched */
 .sequence-navigator-view .tree-item-self {
-  width: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.sequence-navigator-view .tree-item.is-active > .tree-item-self {
-  background-color: var(--background-modifier-active-hover);
-  color: var(--text-accent);
-}
-
-.sequence-navigator-view .collapse-icon {
-  cursor: pointer;
-}
-
-.sequence-navigator-view .tree-item-icon.nav-file-title-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.sequence-navigator-view .tree-item-inner {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-block: var(--size-4-2);
+  margin-bottom: var(--size-2-1);
 }
 
 /* Import/Export Modal */
@@ -740,4 +715,13 @@ body.is-phone .sequence-grid {
   color: var(--text-faint);
   font-style: italic;
   font-size: 12px;
+}
+
+/* Property groups: values nest one level deeper than sections, their notes one more */
+.zettelkasten-sidebar .zk-nested .zk-indent-section {
+  padding-inline-start: 36px !important;
+}
+
+.zettelkasten-sidebar .zk-nested .zk-indent-item {
+  padding-inline-start: 52px !important;
 }

@@ -31,7 +31,7 @@ Inspired by [luhman-obsidian-plugin](https://github.com/Dyldog/luhman-obsidian-p
 ### 🔗 Note Sequences
 
 - **Sequence View**: Visual cards showing parent notes and their children
-- **Sequence Navigator**: Right sidebar panel displaying the current note's hierarchical tree
+- **Note Sequence Inspector**: Right sidebar panel showing the current note's whole sequence, with the note highlighted
 - **Quick Navigator Modal**: Keyboard-driven navigation through parent/child/sibling relationships
     - Navigate up/down/left/right through your note structure
     - Jump to previous/next sequences
@@ -158,7 +158,7 @@ projects/    one folder per writing project
 
 3. **Enable Note Sequences** (optional):
     - Toggle "Note Sequences" feature
-    - Enable sequence view and/or sequence navigator
+    - Enable sequence view and/or sequence inspector
     - Try the "Quick Zettelkasten Navigator" command
 
 4. **Configure Note Types**:

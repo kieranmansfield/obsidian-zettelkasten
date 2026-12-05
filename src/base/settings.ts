@@ -251,6 +251,18 @@ export interface Bookmark {
 }
 
 /**
+ * A sidebar section that groups notes by the values of one property, e.g. themes or domains
+ */
+export interface PropertyGroup {
+  /** Section name, e.g. "Themes" */
+  name: string
+  /** Frontmatter property whose values become the subsections, e.g. "theme" */
+  property: string
+  /** Lucide icon name for the section heading */
+  icon: string
+}
+
+/**
  * Settings for projects
  */
 export interface ProjectSettings {
@@ -463,6 +475,12 @@ export interface ZettelkastenSidebarSettings {
    * @default []
    */
   bookmarks: Bookmark[]
+
+  /**
+   * User-defined sections grouping notes by a property (themes, info types, domains…)
+   * @default []
+   */
+  propertyGroups: PropertyGroup[]
 }
 
 /**
