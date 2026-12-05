@@ -46,7 +46,6 @@ export default class NoteCore {
   }
 
   /** Create the note from its template, mark it for detection and open it if set; never overwrites */
-  // fallow-ignore-next-line unused-class-member
   async create(title: string): Promise<TFile> {
     const s = this.settings()
     const template = await this.fileService.loadTemplate(s.templatePath, s.template)

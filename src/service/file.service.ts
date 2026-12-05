@@ -50,6 +50,16 @@ export default class FileService {
     return file
   }
 
+  /**
+   * False when Obsidian's "Automatically update internal links" is off, so renames would break
+   * links. True when it is on, or when the setting can't be read.
+   */
+  linksFollowRenames(): boolean {
+    // ponytail: vault.getConfig is internal (not in the typings); unknown means don't block
+    const vault = this.app.vault as unknown as { getConfig?: (key: string) => unknown }
+    return vault.getConfig?.('alwaysUpdateLinks') !== false
+  }
+
   /** Templater's API when the Templater plugin is enabled */
   private templater(): Templater | null {
     // ponytail: app.plugins is internal; Templater offers no public API

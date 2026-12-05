@@ -1,6 +1,7 @@
 import { Modal, Notice, Setting, type App, type TFile } from 'obsidian'
 import type { CommandContext } from './command'
 import { zettelRename } from './fileHelpers'
+import { pickZettelInFolder } from '../ui/ZettelSelectorModal'
 import { parseZettelId, planMoveUnder, type SubtreeRename } from './zettelIdOrder'
 
 /** Every zettel in the vault with its ID; IDs are unique per vault */
@@ -13,7 +14,8 @@ function vaultZettels(app: App): Array<{ path: string; id: string }> {
 
 /**
  * Move a zettel and all its descendants to the end of `parentId`'s children.
- * Asks before renaming more than one file, and stops at the first failed rename.
+ * Refuses when Obsidian won't update links on rename, asks before renaming more than one file,
+ * and stops at the first failed rename.
  */
 export async function moveUnder(
   context: CommandContext,
@@ -26,18 +28,42 @@ export async function moveUnder(
     new Notice('Current file is not a zettel note')
     return
   }
+  const renames = checkedRenames(context, fromId, parentId)
+  if (typeof renames === 'string') {
+    new Notice(renames, 10000)
+    return
+  }
+  console.debug('Zettelkasten: moving subtree', renames)
+  if (renames.length > 1 && !(await confirmRenames(context.app, renames))) return
+  if (await applyRenames(context, renames)) new Notice(done)
+}
+
+/** The renames that move `fromId` under `parentId`, or why the move can't happen */
+function checkedRenames(
+  context: CommandContext,
+  fromId: string,
+  parentId: string
+): SubtreeRename[] | string {
   const plan = planMoveUnder(vaultZettels(context.app), fromId, parentId)
-  if ('error' in plan) {
-    new Notice(plan.error)
-    return
-  }
-  if (plan.conflicts.length) {
-    new Notice(`Not moved: IDs already in use: ${plan.conflicts.join(', ')}`)
-    return
-  }
-  console.debug('Zettelkasten: moving subtree', plan.renames)
-  if (plan.renames.length > 1 && !(await confirmRenames(context.app, plan.renames))) return
-  if (await applyRenames(context, plan.renames)) new Notice(done)
+  if ('error' in plan) return plan.error
+  if (plan.conflicts.length) return `Not moved: IDs already in use: ${plan.conflicts.join(', ')}`
+  if (!context.fileService.linksFollowRenames())
+    return 'Not moved: links to these notes would break. Turn on automatically update internal links in the files and links settings.'
+  return plan.renames
+}
+
+/** Pick another zettel in the active zettel's folder, then run `then` with both */
+export function pickFromActiveZettel(
+  context: CommandContext,
+  placeholder: string,
+  then: (active: { file: TFile; id: string }, picked: TFile) => Promise<void>
+): void {
+  const active = activeZettel(context)
+  if (!active) return
+  const isZettel = (f: TFile) => context.noteSequenceService.isZettel(f)
+  pickZettelInFolder(context.app, active.file, isZettel, placeholder, (picked) =>
+    then(active, picked)
+  )
 }
 
 function confirmRenames(app: App, renames: SubtreeRename[]): Promise<boolean> {
