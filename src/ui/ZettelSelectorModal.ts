@@ -1,6 +1,5 @@
 import { App, FuzzySuggestModal, Notice, type TFile } from 'obsidian'
 import { getFileTitle } from '../base/fileHelpers'
-import { parseZettelId } from '../base/zettelIdOrder'
 
 /**
  * Fuzzy modal for picking a zettel, e.g. a parent or child
@@ -43,16 +42,14 @@ export function pickZettel(
 export function pickZettelInFolder(
   app: App,
   activeFile: TFile,
+  isZettel: (file: TFile) => boolean,
   placeholder: string,
   onChoose: (file: TFile) => Promise<void>
 ): void {
   const zettels = app.vault
     .getMarkdownFiles()
     .filter(
-      (f) =>
-        f.parent?.path === activeFile.parent?.path &&
-        f.path !== activeFile.path &&
-        parseZettelId(f.basename)
+      (f) => f.parent?.path === activeFile.parent?.path && f.path !== activeFile.path && isZettel(f)
     )
 
   if (zettels.length === 0) {

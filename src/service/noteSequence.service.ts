@@ -20,19 +20,24 @@ const idOf = (file: TFile): string | null => parseZettelId(file.basename)?.id ??
  */
 export default class NoteSequenceService {
   private app: App
+  private zettelTest: (file: TFile) => boolean
 
-  constructor(app: App) {
+  /** `isZettel` decides which ID-named notes are zettels; other notes never join a sequence */
+  constructor(app: App, isZettel: (file: TFile) => boolean) {
     this.app = app
+    this.zettelTest = isZettel
   }
 
-  /** Markdown files in `file`'s folder and below */
+  /** Zettels in `file`'s folder and below */
   private scope(file: TFile): TFile[] {
     const folder = file.parent?.path ?? ''
-    return this.app.vault.getMarkdownFiles().filter((f) => isInFolder(f.path, folder))
+    return this.app.vault
+      .getMarkdownFiles()
+      .filter((f) => isInFolder(f.path, folder) && this.zettelTest(f))
   }
 
   isZettel(file: TFile): boolean {
-    return idOf(file) !== null
+    return this.zettelTest(file)
   }
 
   /** The whole sequence `file` belongs to, or null if it is not a zettel or its root is missing */
@@ -51,7 +56,7 @@ export default class NoteSequenceService {
 
   /** Root zettels among `files`, most recent first */
   roots(files: TFile[]): TFile[] {
-    return findRoots(files)
+    return findRoots(files.filter((f) => this.zettelTest(f)))
   }
 
   parent(file: TFile): TFile | null {

@@ -3,11 +3,12 @@ import type { App, TFile } from 'obsidian'
 import {
   fillTemplate,
   isInFolder,
+  isZettel,
   zettelContent,
   zettelFilename,
   zettelRename,
 } from './fileHelpers'
-import { FilenameFormat } from './settings'
+import { FilenameFormat, ZettelDetectionMode } from './settings'
 
 // obsidian has no runtime code outside the app; fileHelpers only needs it for getAllTags
 vi.mock('obsidian', () => ({ getAllTags: () => [] }))
@@ -85,5 +86,36 @@ describe('isInFolder', () => {
     expect(isInFolder('Notes/sub/x.md', 'Notes')).toBe(true)
     expect(isInFolder('x.md', '')).toBe(true)
     expect(isInFolder('x.md', '/')).toBe(true)
+  })
+})
+
+describe('isZettel', () => {
+  const folder = {
+    zettelDetectionMode: ZettelDetectionMode.FOLDER,
+    zettelTag: '',
+    defaultFolder: 'slipbox',
+  }
+  const prop = {
+    ...folder,
+    zettelDetectionMode: ZettelDetectionMode.PROPERTY,
+    zettelTag: 'type: zettel',
+  }
+  const at = (basename: string, folderPath = 'slipbox') =>
+    ({ basename, path: `${folderPath}/${basename}.md` }) as TFile
+
+  it('needs an ID and, in folder mode, the slip-box folder', () => {
+    expect(isZettel(app(), at(`${ID}a Idea`), folder)).toBe(true)
+    expect(isZettel(app(), at('Index'), folder)).toBe(false)
+    expect(isZettel(app(), at(ID, 'inbox'), folder)).toBe(false)
+  })
+
+  it('never counts structure notes', () => {
+    expect(isZettel(app({ type: 'structure' }), at(`${ID} Topic`), folder)).toBe(false)
+  })
+
+  it('in property mode, needs the zettel property: cards with IDs are not zettels', () => {
+    expect(isZettel(app({ type: 'zettel' }), at(ID), prop)).toBe(true)
+    expect(isZettel(app({ type: ['zettel'] }), at(ID), prop)).toBe(true)
+    expect(isZettel(app({ type: 'commonplace' }), at(ID), prop)).toBe(false)
   })
 })

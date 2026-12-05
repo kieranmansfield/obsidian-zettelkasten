@@ -1,4 +1,4 @@
-import type { Plugin } from 'obsidian'
+import { Notice, type Plugin } from 'obsidian'
 import type { BaseCommand, CommandContext, CommandFactory } from '../base/command'
 
 /** The plugin's commands, each switchable on and off in the command palette at runtime */
@@ -32,9 +32,10 @@ export default class CommandRegistry {
       name: command.name,
       icon: command.icon,
       callback: () => {
-        Promise.resolve(command.execute()).catch((err) =>
+        Promise.resolve(command.execute()).catch((err: unknown) => {
           console.error(`Command "${command.id}" failed:`, err)
-        )
+          new Notice(`${command.name} failed: ${err instanceof Error ? err.message : String(err)}`)
+        })
       },
     })
     entry.enabled = true

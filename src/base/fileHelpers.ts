@@ -1,5 +1,7 @@
 import { App, CachedMetadata, TFile, getAllTags } from 'obsidian'
 import { FilenameFormat, ZettelDetectionMode, type ZettelSettings } from './settings'
+import { parseZettelId } from './zettelIdOrder'
+import { STRUCTURE_MARKER } from '../settings/DefaultSettings'
 
 /** Zettel filename (no extension): "ID", or "ID Title" / "ID <separator> Title" */
 export function zettelFilename(
@@ -179,4 +181,21 @@ export async function stampFile(
 /** `path` lies in `folder` or a subfolder; '' and '/' are the vault root */
 export function isInFolder(path: string, folder: string): boolean {
   return folder === '' || folder === '/' || path.startsWith(`${folder}/`)
+}
+
+/**
+ * A zettel: a note named with a zettel ID that the zettel detection setting accepts (in the
+ * slip-box folder, or carrying the zettel property), and that is not a structure note.
+ * Other ID-named notes, such as notecard cards, are not zettels.
+ */
+export function isZettel(
+  app: App,
+  file: TFile,
+  settings: Pick<ZettelSettings, 'zettelDetectionMode' | 'zettelTag' | 'defaultFolder'>
+): boolean {
+  if (!parseZettelId(file.basename)) return false
+  if (fileHasProperty(app, file, STRUCTURE_MARKER)) return false
+  return settings.zettelDetectionMode === ZettelDetectionMode.FOLDER
+    ? isInFolder(file.path, settings.defaultFolder)
+    : matchesMarker(app, file, settings.zettelTag, settings.zettelDetectionMode)
 }

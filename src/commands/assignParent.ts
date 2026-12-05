@@ -1,3 +1,4 @@
+import type { TFile } from 'obsidian'
 import type { CommandFactory } from '../base/command'
 import { pickZettelInFolder } from '../ui/ZettelSelectorModal'
 import { activeZettel, moveUnder } from '../base/sequenceEdit'
@@ -23,7 +24,8 @@ export const assignParentCommand: CommandFactory = (context) => {
       const active = activeZettel(context)
       if (!active) return
 
-      pickZettelInFolder(context.app, active.file, 'Select parent zettel...', (parent) =>
+      const isZettel = (f: TFile) => context.noteSequenceService.isZettel(f)
+      pickZettelInFolder(context.app, active.file, isZettel, 'Select parent zettel...', (parent) =>
         moveUnder(
           context,
           active.file,

@@ -56,6 +56,8 @@ At the heart of the plugin is the **ZettelId system**, which generates unique id
 - Handles interactions with Obsidian’s vault:
   - `FileService` (creating, renaming, reading notes, loading templates)
   - `NoteSequenceService`: parent, children, siblings, adjacent sibling or sequence, and whole sequences. A sequence lives in the zettel's folder (and below), so timestamped notes in other areas never join it.
+  - What counts as a zettel is `isZettel` in `src/base/fileHelpers.ts`: an ID-named note that the zettel detection setting accepts and that is not a structure note. Sequence tools, pickers, suggestions and the sidebar all use it; never test `parseZettelId` alone (notecard cards share the ID format). ID uniqueness still checks every ID-named note.
+  - Templates with Templater commands (`<%`) are created through Templater (`FileService.createWithTemplater`); without Templater enabled, creation stops with an error instead of writing raw tags.
 - Services encapsulate business logic and vault operations.
 
 ### UI Layer (`ui/`)
@@ -104,6 +106,15 @@ The plugin enforces the strict Zettelkasten layout (see the `obsidian-zettelkast
 - **Templates** follow the skill's note formats; `{{title}}` and `{{date}}` are filled on creation.
 
 ---
+
+## Decisions on record (skills audit, 2026-12-05)
+
+Where the zettelkasten, zettelkasten-organizer and notecard-system skills differ from this plugin, it keeps its own design:
+
+- **D1** Zettel IDs stay a 17-digit timestamp plus Folgezettel segments, first in the filename (no kebab-case filenames, no `id` property, no ID-free statement filenames).
+- **D2** Folgezettel sequences, structure notes and the Index stay; every parent link should carry a reason.
+- **D3** The configured zettel marker is to be stamped as a `type` property in every detection mode (default `type: permanent`), fleeting notes get `type: fleeting`, literature keeps `type: literature`. Not built yet.
+- **D4** No fixed Themes area. Instead: user-defined sidebar filters by property (themes, info types, domains…), each defined by the user. Not built yet.
 
 ## Agent Interaction Guidelines
 

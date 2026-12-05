@@ -16,8 +16,8 @@ const f = (basename: string, folder = 'slipbox') =>
     parent: { path: folder },
     stat: { mtime: 0 },
   }) as unknown as TFile
-const service = (files: TFile[]) =>
-  new NoteSequenceService({ vault: { getMarkdownFiles: () => files } } as unknown as App)
+const service = (files: TFile[], isZettel = (_: TFile) => true) =>
+  new NoteSequenceService({ vault: { getMarkdownFiles: () => files } } as unknown as App, isZettel)
 const names = (fs: Array<TFile | null>) => fs.map((x) => x?.basename.slice(17) ?? null)
 
 describe('noteSequence', () => {
@@ -76,5 +76,19 @@ describe('NoteSequenceService navigation', () => {
     expect(s.sequencesWithChildren([root, u]).map((q) => q.root.file)).toEqual([root, u])
     const lone = f('20241023130500123')
     expect(service([lone]).sequencesWithChildren([lone])).toEqual([])
+  })
+})
+
+describe('noteSequence service: only zettels join a sequence', () => {
+  // A notecard card shares the 17-digit ID format but is not a zettel
+  const card = f(U)
+  const files = [f(T), f(`${T}a`), card]
+  const s = service(files, (x) => x !== card)
+
+  it('leaves ID-named non-zettels out of roots, siblings and isZettel', () => {
+    expect(s.roots(files).map((x) => x.basename)).toEqual([T])
+    expect(s.siblings(f(T)).map((x) => x.basename)).toEqual([T])
+    expect(s.isZettel(card)).toBe(false)
+    expect(s.isZettel(files[1])).toBe(true)
   })
 })

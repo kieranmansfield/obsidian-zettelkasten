@@ -2,6 +2,7 @@ import { Plugin, Platform } from 'obsidian'
 import FileService from './service/file.service'
 import { noteKinds } from './core/note.class'
 import NoteSequenceService from './service/noteSequence.service'
+import { isZettel } from './base/fileHelpers'
 import CommandRegistry from './commands/CommandRegistry'
 import SettingsManager from './settings/SettingsManager'
 import SettingsTab from './settings/SettingsTab'
@@ -30,7 +31,9 @@ export default class ZettelkastenPlugin extends Plugin {
     this.addSettingTab(new SettingsTab(this.app, this))
 
     const fileService = new FileService(this.app)
-    const noteSequenceService = new NoteSequenceService(this.app)
+    const noteSequenceService = new NoteSequenceService(this.app, (file) =>
+      isZettel(this.app, file, this.settingsManager.get('zettel'))
+    )
 
     // Views must be registered before Obsidian restores the workspace layout, or their tabs go blank
     this.registerView(VIEW_TYPE_ZETTELKASTEN, (leaf) => new ZettelkastenSidebar(leaf, this))

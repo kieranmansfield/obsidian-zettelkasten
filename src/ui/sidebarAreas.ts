@@ -1,7 +1,6 @@
 import type { App, TFile } from 'obsidian'
-import { matchesMarker } from '../base/fileHelpers'
+import { isZettel, matchesMarker } from '../base/fileHelpers'
 import { ZettelDetectionMode } from '../base/settings'
-import { parseZettelId } from '../base/zettelIdOrder'
 import { STRUCTURE_MARKER } from '../settings/DefaultSettings'
 import type SettingsManager from '../settings/SettingsManager'
 
@@ -51,8 +50,9 @@ export function sidebarAreas(app: App, settings: Pick<SettingsManager, 'get'>): 
       name: view.zettelsName || 'Zettels',
       icon: 'gallery-vertical-end',
       folder: zettel.defaultFolder || '',
-      // In the slip-box folder, only notes with an ID count as zettels
-      ...detect(zettel.zettelDetectionMode, zettel.zettelTag, (f) => !!parseZettelId(f.basename)),
+      // Only zettels: ID-named, detected by the zettel setting, not structure notes
+      ...detect(zettel.zettelDetectionMode, zettel.zettelTag),
+      matches: (f: TFile) => isZettel(app, f, zettel),
       filterTag: view.zettelsFilterTag,
       dashboardNote: view.dashboardZettelNote,
       showFiles: view.showZettelFiles,

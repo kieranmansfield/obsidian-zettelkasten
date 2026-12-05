@@ -1,5 +1,5 @@
 import type { App, TFile } from 'obsidian'
-import type FileService from '../service/file.service'
+import { usesTemplater, type default as FileService } from '../service/file.service'
 import type SettingsManager from '../settings/SettingsManager'
 import { fillTemplate, stampFile, zettelContent, zettelFilename } from '../base/fileHelpers'
 import { ZettelDetectionMode } from '../base/settings'
@@ -50,11 +50,15 @@ export default class NoteCore {
   async create(title: string): Promise<TFile> {
     const s = this.settings()
     const template = await this.fileService.loadTemplate(s.templatePath, s.template)
-    const file = await this.fileService.create(
-      s.folder,
-      this.filename(sanitizeName(title)),
-      this.content(template, title)
-    )
+    const name = this.filename(sanitizeName(title))
+    let file: TFile
+    if (usesTemplater(template)) {
+      // Templater runs the template; then fill {{title}} and {{date}} as for any template
+      file = await this.fileService.createWithTemplater(s.folder, name, s.templatePath)
+      await this.app.vault.process(file, (text) => this.content(text, title))
+    } else {
+      file = await this.fileService.create(s.folder, name, this.content(template, title))
+    }
     await stampFile(this.app, file, s.mode, s.marker)
     if (s.openOnCreate) await this.app.workspace.getLeaf().openFile(file)
     return file

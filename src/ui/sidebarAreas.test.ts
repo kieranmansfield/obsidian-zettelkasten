@@ -7,7 +7,7 @@ import { sidebarAreas } from './sidebarAreas'
 vi.mock('obsidian', () => ({ getAllTags: () => [] }))
 
 const T = '20241021130500123'
-const file = (basename: string) => ({ basename }) as TFile
+const file = (basename: string) => ({ basename, path: `slipbox/${basename}.md` }) as TFile
 const app = { metadataCache: { getFileCache: () => null } } as unknown as App
 
 const areas = async (data: unknown) => {
@@ -34,6 +34,18 @@ describe('sidebarAreas', () => {
     const zettels = (await areas(null))[1]
     expect(zettels.matches?.(file(`${T}a Idea`))).toBe(true)
     expect(zettels.matches?.(file('Index'))).toBe(false)
+  })
+
+  it('leaves structure notes out of the zettels', async () => {
+    const structure = {
+      metadataCache: { getFileCache: () => ({ frontmatter: { type: 'structure' } }) },
+    } as unknown as App
+    const m = new SettingsManager({
+      loadData: async () => null,
+      saveData: async () => {},
+    } as unknown as Plugin)
+    await m.load()
+    expect(sidebarAreas(structure, m)[1].matches?.(file(`${T} Topic`))).toBe(false)
   })
 
   it('searches the vault by marker outside folder detection', async () => {

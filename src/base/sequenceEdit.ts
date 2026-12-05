@@ -83,7 +83,7 @@ async function applyRenames(context: CommandContext, renames: SubtreeRename[]): 
 /** The active file and its zettel ID, or null after telling the user why not */
 export function activeZettel(context: CommandContext): { file: TFile; id: string } | null {
   const file = context.app.workspace.getActiveFile()
-  const id = file && parseZettelId(file.basename)?.id
+  const id = file && context.noteSequenceService.isZettel(file) && parseZettelId(file.basename)?.id
   if (!file || !id) {
     new Notice(file ? 'Current file is not a zettel note' : 'No active file')
     return null

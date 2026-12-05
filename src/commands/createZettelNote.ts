@@ -1,7 +1,6 @@
 import type { CommandFactory } from '../base/command'
 import { CreateNoteWithSuggestModal } from '../ui/CreateNoteWithSuggestModal'
-import { Notice, TFile, App } from 'obsidian'
-import { parseZettelId } from '../base/zettelIdOrder'
+import { Notice, type TFile } from 'obsidian'
 
 /**
  * Command: Create Zettel
@@ -32,12 +31,10 @@ export const createZettelNoteCommand: CommandFactory = (context) => {
         )
       }
       const open = (file: TFile) => void context.app.workspace.getLeaf().openFile(file)
-      new CreateNoteWithSuggestModal(context.app, zettelFiles(context.app), create, open).open()
+      const zettels = context.app.vault
+        .getMarkdownFiles()
+        .filter((f) => context.noteSequenceService.isZettel(f))
+      new CreateNoteWithSuggestModal(context.app, zettels, create, open).open()
     },
   }
-}
-
-/** Every note with a zettel ID */
-function zettelFiles(app: App): TFile[] {
-  return app.vault.getMarkdownFiles().filter((file) => parseZettelId(file.basename))
 }
