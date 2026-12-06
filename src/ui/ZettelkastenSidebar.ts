@@ -18,7 +18,7 @@ import { onFileChanges } from './viewEvents'
 import { sidebarAreas, type MenuItem } from './sidebarAreas'
 import { getFileTitle, isInFolder, matchesFilter } from 'src/base/fileHelpers'
 import type { Bookmark, PropertyGroup } from 'src/base/settings'
-import { groupByProperty, type PropertyValue } from 'src/base/propertyGroups'
+import { groupByProperty, hasValue, type PropertyValue } from 'src/base/propertyGroups'
 
 export const VIEW_TYPE_ZETTELKASTEN = 'zettelkasten-view'
 /** One sidebar section in its own panel */
@@ -502,11 +502,12 @@ export class ZettelkastenSidebar extends ItemView {
 
   /** A user-defined section: one subsection per value of the property, each listing its notes */
   private groupSection(group: PropertyGroup): Section {
-    const values = groupByProperty(
-      this.app,
-      this.app.vault.getMarkdownFiles(),
-      group.property.trim()
-    )
+    const key = group.filterProperty?.trim()
+    const wanted = group.filterValue?.trim()
+    const files = this.app.vault
+      .getMarkdownFiles()
+      .filter((f) => !key || !wanted || hasValue(this.app, f, key, wanted))
+    const values = groupByProperty(this.app, files, group.property.trim())
     const id = groupSectionId(group)
     return {
       id,

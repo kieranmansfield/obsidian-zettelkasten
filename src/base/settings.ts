@@ -262,6 +262,9 @@ export interface PropertyGroup {
   icon: string
   /** In its own sidebar panel (opened by an "Open … panel" command) instead of the sidebar */
   panel?: boolean
+  /** Only notes whose `filterProperty` contains `filterValue`, e.g. type = permanent */
+  filterProperty?: string
+  filterValue?: string
 }
 
 /**

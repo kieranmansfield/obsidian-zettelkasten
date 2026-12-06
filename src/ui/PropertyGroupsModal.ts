@@ -2,6 +2,7 @@ import { Modal, Setting, SettingGroup, setIcon, type App } from 'obsidian'
 import type { PropertyGroup } from '../base/settings'
 import type SettingsManager from '../settings/SettingsManager'
 import { IconSuggest, TextSuggest, propertyNames } from './TextSuggest'
+import { propertyValues } from '../base/propertyGroups'
 
 const KEY = 'zettelkastenSidebar.propertyGroups'
 
@@ -101,6 +102,7 @@ export class PropertyGroupsModal extends Modal {
           })
         })
     })
+    this.renderFilter(block, group, i)
     block.addSetting((s) => {
       s.setName('Own panel')
         .setDesc(
@@ -123,6 +125,44 @@ export class PropertyGroupsModal extends Modal {
         t.setPlaceholder('For example: tags').setValue(group.icon).onChange(set)
         new IconSuggest(this.app, t.inputEl, set)
       })
+    })
+  }
+
+  /** Optional: only notes whose filter property contains the filter value, e.g. type = permanent */
+  private renderFilter(block: SettingGroup, group: PropertyGroup, i: number): void {
+    block.addSetting((s) => {
+      s.setName('Only notes where')
+        .setDesc(
+          'Property that limits which notes the group includes. Leave empty for all notes.'
+        )
+        .addText((t) => {
+          const set = (v: string) => void this.edit(i, 'filterProperty', v)
+          t.setPlaceholder('For example: type')
+            .setValue(group.filterProperty ?? '')
+            .onChange(set)
+          new TextSuggest(this.app, t.inputEl, propertyNames(this.app), set)
+        })
+    })
+    block.addSetting((s) => {
+      s.setName('Contains')
+        .setDesc(
+          'Value that property must contain. A list matches if any item does.'
+        )
+        .addText((t) => {
+          const set = (v: string) => void this.edit(i, 'filterValue', v)
+          // Suggest the values the chosen property takes, read when the field is used
+          const values = (query: string) => {
+            const key = this.groups()[i]?.filterProperty?.trim()
+            if (!key) return []
+            return propertyValues(this.app, key)
+              .filter((v) => v.toLowerCase().includes(query))
+              .slice(0, 20)
+          }
+          t.setPlaceholder('For example: permanent')
+            .setValue(group.filterValue ?? '')
+            .onChange(set)
+          new TextSuggest(this.app, t.inputEl, values, set)
+        })
     })
   }
 }

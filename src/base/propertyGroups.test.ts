@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { App, TFile } from 'obsidian'
-import { groupByProperty, parseValue } from './propertyGroups'
+import { groupByProperty, hasValue, parseValue } from './propertyGroups'
 
 // obsidian has no runtime code outside the app; fileHelpers only needs it for getAllTags
 vi.mock('obsidian', () => ({ getAllTags: () => [] }))
@@ -43,5 +43,22 @@ describe('groupByProperty', () => {
 
   it('returns nothing for a property no note has', () => {
     expect(groupByProperty(app, files as unknown as TFile[], 'missing')).toEqual([])
+  })
+})
+
+describe('hasValue', () => {
+  const typed = (type: unknown) => note('n', { type }) as unknown as TFile
+
+  it('matches a plain value, a list item or a link, ignoring case', () => {
+    expect(hasValue(app, typed('permanent'), 'type', 'Permanent')).toBe(true)
+    expect(hasValue(app, typed(['fleeting', 'theme']), 'type', 'theme')).toBe(true)
+    expect(hasValue(app, typed('[[Types/Theme|Theme]]'), 'type', 'theme')).toBe(true)
+    expect(hasValue(app, typed('[[Theme]]'), 'type', '[[theme]]')).toBe(true)
+  })
+
+  it('needs the whole value, and the property', () => {
+    expect(hasValue(app, typed('permanent-ish'), 'type', 'permanent')).toBe(false)
+    expect(hasValue(app, typed(undefined), 'type', 'permanent')).toBe(false)
+    expect(hasValue(app, typed('permanent'), 'type', '')).toBe(false)
   })
 })
