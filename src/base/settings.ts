@@ -481,6 +481,19 @@ export interface ZettelkastenSidebarSettings {
    * @default []
    */
   propertyGroups: PropertyGroup[]
+
+  /**
+   * Frontmatter property holding a note's icon (a Lucide name); empty turns note icons off
+   * @default "icon"
+   */
+  iconProperty: string
+
+  /**
+   * Collapsible tree, pages (a section fills the sidebar, with a back button), or auto:
+   * the tree on desktop and tablets, pages on phones
+   * @default "auto"
+   */
+  layout: 'auto' | 'collapsible' | 'pages'
 }
 
 /**

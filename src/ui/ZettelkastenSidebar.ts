@@ -5,10 +5,12 @@ import {
   TFile,
   TFolder,
   setIcon,
+  getIcon,
   Menu,
   MenuItem as ObsidianMenuItem,
   Platform,
   debounce,
+  type ViewStateResult,
 } from 'obsidian'
 import type ZettelkastenPlugin from '../main'
 import { openNoteSequencesView } from './NoteSequencesView'
@@ -19,6 +21,8 @@ import type { Bookmark, PropertyGroup } from 'src/base/settings'
 import { groupByProperty, type PropertyValue } from 'src/base/propertyGroups'
 
 export const VIEW_TYPE_ZETTELKASTEN = 'zettelkasten-view'
+/** One sidebar section in its own panel */
+export const VIEW_TYPE_ZETTELKASTEN_SECTION = 'zettelkasten-section-view'
 
 /** Open or focus the sidebar in the left dock, first moving it there if mobile put it elsewhere */
 export async function revealZettelkastenSidebar(workspace: Workspace): Promise<void> {
@@ -50,6 +54,18 @@ interface SectionOptions {
   startCollapsed?: boolean
   /** Number shown after the name */
   count?: number
+  /** Icon at the end of the heading (pages: a chevron to the section's page) */
+  trailingIcon?: string
+  /** Right-click / long-press menu on the heading */
+  menu?: (menu: Menu) => void
+}
+
+/** A sidebar section: its heading, and its subsections and/or content */
+interface Section {
+  id: string
+  options: SectionOptions
+  sub?: Section[]
+  fill?: (el: HTMLElement) => void
 }
 
 /**
@@ -60,12 +76,18 @@ interface SectionOptions {
  */
 export class ZettelkastenSidebar extends ItemView {
   private plugin: ZettelkastenPlugin
+  /** A section panel shows one section (`sectionId`) instead of the whole sidebar */
+  private isPanel: boolean
+  private sectionId: string | null = null
+  /** Pages layout: ids from the top page down to the open one */
+  private pagePath: string[] = []
   private collapsedSections: Set<string> = new Set()
   private scheduleRefresh = debounce(() => this.refresh(), 150, true)
 
-  constructor(leaf: WorkspaceLeaf, plugin: ZettelkastenPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: ZettelkastenPlugin, isPanel = false) {
     super(leaf)
     this.plugin = plugin
+    this.isPanel = isPanel
     this.loadCollapsedSections()
     this.registerEvents()
   }
@@ -117,39 +139,215 @@ export class ZettelkastenSidebar extends ItemView {
   }
 
   getViewType(): string {
-    return VIEW_TYPE_ZETTELKASTEN
+    return this.isPanel ? VIEW_TYPE_ZETTELKASTEN_SECTION : VIEW_TYPE_ZETTELKASTEN
   }
 
   getDisplayText(): string {
-    return 'Zettelkasten'
+    return (this.isPanel && this.panelSection()?.options.name) || 'Zettelkasten'
   }
 
   getIcon(): string {
-    return 'square-library'
+    return (this.isPanel && this.panelSection()?.options.icon) || 'square-library'
+  }
+
+  // Obsidian calls these to save and restore which section a panel shows
+  // fallow-ignore-next-line unused-class-member
+  getState(): Record<string, unknown> {
+    return { ...super.getState(), section: this.sectionId }
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    const id = (state as { section?: unknown } | null)?.section
+    if (typeof id === 'string') this.sectionId = id
+    await super.setState(state, result)
+    this.refresh()
+  }
+
+  onPaneMenu(menu: Menu, source: string): void {
+    super.onPaneMenu(menu, source)
+    if (this.isPanel) menu.addItem((i) => this.backToSidebarItem(i))
   }
 
   async onOpen(): Promise<void> {
     this.refresh()
   }
 
+  private panelSection(): Section | undefined {
+    return this.sections().find((s) => s.id === this.sectionId)
+  }
+
+  /** Ids of the sections open in their own panels */
+  private panelIds(): Set<string> {
+    return new Set(
+      this.app.workspace
+        .getLeavesOfType(VIEW_TYPE_ZETTELKASTEN_SECTION)
+        .map((leaf) => leaf.getViewState().state?.section)
+        .filter((id): id is string => typeof id === 'string')
+    )
+  }
+
+  /** Move a section into its own tab in the left sidebar, or reveal it there */
+  private async openPanel(id: string): Promise<void> {
+    const { workspace } = this.app
+    const open = workspace
+      .getLeavesOfType(VIEW_TYPE_ZETTELKASTEN_SECTION)
+      .find((leaf) => leaf.getViewState().state?.section === id)
+    const leaf = open ?? workspace.getLeftLeaf(false)
+    if (!leaf) return
+    if (!open)
+      await leaf.setViewState({ type: VIEW_TYPE_ZETTELKASTEN_SECTION, state: { section: id } })
+    await workspace.revealLeaf(leaf)
+  }
+
+  private backToSidebarItem(item: ObsidianMenuItem): void {
+    item
+      .setTitle('Move back to the sidebar')
+      .setIcon('undo-2')
+      .onClick(() => this.leaf.detach())
+  }
+
+  private usesPages(): boolean {
+    const layout = this.plugin.getSettingsManager().get('zettelkastenSidebar').layout
+    return layout === 'pages' || (layout === 'auto' && Platform.isPhone)
+  }
+
   private renderContent(container: HTMLElement): void {
-    for (const item of sidebarAreas(this.app, this.plugin.getSettingsManager()))
-      this.createMenuItem(container, item)
+    const all = this.sections()
+    const inPanels = this.panelIds()
+    const roots = this.isPanel
+      ? all.filter((s) => s.id === this.sectionId)
+      : all.filter((s) => !inPanels.has(s.id))
+    if (this.isPanel && !roots.length) {
+      container.createDiv({ cls: 'pane-empty', text: 'This section is no longer in the sidebar.' })
+      return
+    }
+    const withMenu = roots.map((s) => ({
+      ...s,
+      options: { ...s.options, menu: this.panelMenu(s) },
+    }))
+    if (this.usesPages()) this.renderPages(container, withMenu)
+    else this.renderTree(container, withMenu)
+  }
 
-    const view = this.plugin.getSettingsManager().get('zettelkastenSidebar')
-    for (const group of view.propertyGroups ?? []) this.createPropertyGroup(container, group)
+  /** Top-level headings: open the section as a panel, or (in a panel) move it back */
+  private panelMenu(section: Section): ((menu: Menu) => void) | undefined {
+    if (this.isPanel) return (menu) => menu.addItem((i) => this.backToSidebarItem(i))
+    if (!section.sub && !section.fill) return undefined
+    return (menu) =>
+      menu.addItem((i) =>
+        i
+          .setTitle('Open as panel')
+          .setIcon('panel-left')
+          .onClick(() => void this.openPanel(section.id))
+      )
+  }
 
-    this.createBookmarksSection(container)
+  /** Collapsible layout: every section a heading, its subsections and notes nested below */
+  private renderTree(container: HTMLElement, sections: Section[]): void {
+    for (const section of sections) {
+      const el = this.renderSection(container, section.options)
+      if (section.sub) {
+        el.addClass('zk-nested')
+        this.renderTree(el, section.sub)
+      }
+      section.fill?.(el)
+    }
+  }
 
-    const sequenceSettings = this.plugin.getSettingsManager().get('noteSequences')
-    if (sequenceSettings.enabled && sequenceSettings.showSequencesView) {
-      this.renderSection(container, {
-        name: 'Note Sequences',
-        icon: 'layers',
-        collapsible: false,
-        onOpen: () => void openNoteSequencesView(this.app.workspace),
+  /** Pages layout: the open page's heading with a back button, then its rows or notes */
+  private renderPages(container: HTMLElement, roots: Section[]): void {
+    const current = this.openPage(roots)
+    if (current) this.renderPageHeader(container, current, this.pagePath.length > 0)
+    const page = container.createDiv({ cls: 'zk-page' })
+    for (const section of current ? (current.sub ?? []) : roots) this.renderPageRow(page, section)
+    current?.fill?.(page)
+  }
+
+  /** Follow `pagePath` as far as it still leads (sections come and go); undefined is the top page */
+  private openPage(roots: Section[]): Section | undefined {
+    // In a panel the section itself is the top page
+    let current: Section | undefined = this.isPanel ? roots[0] : undefined
+    const path: string[] = []
+    for (const id of this.pagePath) {
+      const next = (current ? (current.sub ?? []) : roots).find((s) => s.id === id)
+      if (!next) break
+      current = next
+      path.push(id)
+    }
+    this.pagePath = path
+    return current
+  }
+
+  /** A section with content opens its page; one without runs its heading action */
+  private renderPageRow(page: HTMLElement, section: Section): void {
+    const opens = section.options.collapsible
+    this.renderSection(page, {
+      ...section.options,
+      collapsible: false,
+      trailingIcon: opens ? 'chevron-right' : undefined,
+      onOpen: opens ? () => this.goTo([...this.pagePath, section.id]) : section.options.onOpen,
+    })
+  }
+
+  private renderPageHeader(container: HTMLElement, section: Section, canGoBack: boolean): void {
+    const header = container.createDiv({ cls: 'zk-page-header' })
+    if (canGoBack) {
+      const back = header.createDiv({
+        cls: 'clickable-icon zk-page-back',
+        attr: { 'aria-label': 'Back' },
+      })
+      setIcon(back, 'chevron-left')
+      back.addEventListener('click', () => this.goTo(this.pagePath.slice(0, -1)))
+    }
+    setIcon(header.createDiv({ cls: 'zk-section-icon' }), section.options.icon)
+    const title = header.createDiv({ cls: 'zk-page-title', text: section.options.name })
+    const { onOpen } = section.options
+    if (onOpen) {
+      title.addClass('is-clickable')
+      title.addEventListener('click', onOpen)
+    }
+    if (section.options.menu) this.addMenu(header, section.options.menu)
+  }
+
+  private goTo(path: string[]): void {
+    this.pagePath = path
+    this.refresh()
+  }
+
+  private addMenu(el: HTMLElement, fill: (menu: Menu) => void): void {
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault()
+      const menu = new Menu()
+      fill(menu)
+      menu.showAtMouseEvent(e)
+    })
+  }
+
+  /** Every enabled section, in sidebar order */
+  private sections(): Section[] {
+    const settings = this.plugin.getSettingsManager()
+    const view = settings.get('zettelkastenSidebar')
+    const sequences = settings.get('noteSequences')
+    const groups = view.propertyGroups.filter((g) => g.name.trim() && g.property.trim())
+    const sections = [
+      ...sidebarAreas(this.app, settings).map((item) => this.areaSection(item)),
+      ...groups.map((group) => this.groupSection(group)),
+      this.bookmarksSection(),
+    ]
+    if (sequences.enabled && sequences.showSequencesView) {
+      const name = 'Note Sequences'
+      sections.push({
+        id: name,
+        options: {
+          name,
+          icon: 'layers',
+          collapsible: false,
+          onOpen: () => void openNoteSequencesView(this.app.workspace),
+        },
       })
     }
+    return sections
   }
 
   /**
@@ -180,6 +378,9 @@ export class ZettelkastenSidebar extends ItemView {
     })
     // Re-append in display order
     headerEl.append(...headerParts(headerEl, chevronEl, iconEl, nameEl, section.count))
+    if (section.trailingIcon)
+      setIcon(headerEl.createDiv({ cls: 'zk-trailing-icon' }), section.trailingIcon)
+    if (section.menu) this.addMenu(headerEl, section.menu)
 
     const contentEl = itemEl.createDiv({ cls: 'tree-item-children nav-folder-children' })
     const setCollapsed = (value: boolean) => {
@@ -211,21 +412,23 @@ export class ZettelkastenSidebar extends ItemView {
     return contentEl
   }
 
-  private createMenuItem(container: HTMLElement, item: MenuItem): void {
+  private areaSection(item: MenuItem): Section {
     const files = item.showFiles ? this.getFilesForItem(item) : []
     const dashboard = item.dashboardNote ? this.app.vault.getFileByPath(item.dashboardNote) : null
-
-    const contentEl = this.renderSection(container, {
-      name: item.name,
-      icon: item.icon,
-      path: item.folder,
-      active: !!dashboard && this.app.workspace.getActiveFile()?.path === dashboard.path,
-      collapsible: files.length > 0,
-      onOpen: dashboard
-        ? () => void this.app.workspace.getLeaf(false).openFile(dashboard)
-        : undefined,
-    })
-    this.displayFiles(contentEl, files)
+    return {
+      id: item.name,
+      options: {
+        name: item.name,
+        icon: item.icon,
+        path: item.folder,
+        active: !!dashboard && this.app.workspace.getActiveFile()?.path === dashboard.path,
+        collapsible: files.length > 0,
+        onOpen: dashboard
+          ? () => void this.app.workspace.getLeaf(false).openFile(dashboard)
+          : undefined,
+      },
+      fill: files.length ? (el) => this.displayFiles(el, files) : undefined,
+    }
   }
 
   /** The area's notes, most recently modified first */
@@ -266,6 +469,8 @@ export class ZettelkastenSidebar extends ItemView {
         fileItemSelf.addClass('is-active')
       }
 
+      const icon = this.noteIcon(file)
+      if (icon) setIcon(fileItemSelf.createDiv({ cls: 'tree-item-icon zk-note-icon' }), icon)
       fileItemSelf.createDiv({
         cls: 'tree-item-inner nav-file-title-content',
         text: getFileTitle(this.app, file),
@@ -332,24 +537,26 @@ export class ZettelkastenSidebar extends ItemView {
   }
 
   /** A user-defined section: one subsection per value of the property, each listing its notes */
-  private createPropertyGroup(container: HTMLElement, group: PropertyGroup): void {
-    if (!group.name.trim() || !group.property.trim()) return
+  private groupSection(group: PropertyGroup): Section {
     const values = groupByProperty(
       this.app,
       this.app.vault.getMarkdownFiles(),
       group.property.trim()
     )
-    const contentEl = this.renderSection(container, {
-      name: group.name,
-      key: `group:${group.name}`,
-      icon: group.icon || 'tags',
-      collapsible: values.length > 0,
-      count: values.length,
-    })
-    contentEl.addClass('zk-nested')
-    for (const value of values) {
-      const valueEl = this.renderSection(contentEl, this.valueSection(group, value))
-      this.displayFiles(valueEl, value.files)
+    const id = `group:${group.name}`
+    return {
+      id,
+      options: {
+        name: group.name,
+        key: id,
+        icon: group.icon || 'tags',
+        collapsible: values.length > 0,
+        count: values.length,
+      },
+      sub: values.map((value) => {
+        const options = this.valueSection(group, value)
+        return { id: options.key!, options, fill: (el) => this.displayFiles(el, value.files) }
+      }),
     }
   }
 
@@ -367,24 +574,36 @@ export class ZettelkastenSidebar extends ItemView {
     if (!target) return base
     return {
       ...base,
-      icon: 'file-text',
+      icon: this.noteIcon(target) ?? 'file-text',
       path: target.path,
       active: this.app.workspace.getActiveFile()?.path === target.path,
       onOpen: () => void this.app.workspace.getLeaf(false).openFile(target),
     }
   }
 
+  /** The note's icon from its frontmatter, when it names an icon Obsidian has */
+  private noteIcon(file: TFile): string | null {
+    const key = this.plugin.getSettingsManager().get('zettelkastenSidebar').iconProperty.trim()
+    const value: unknown = key && this.app.metadataCache.getFileCache(file)?.frontmatter?.[key]
+    const name = typeof value === 'string' ? value.trim() : ''
+    return name && getIcon(name) ? name : null
+  }
+
   /** Saved bookmarks; with none, the heading adds the first one */
-  private createBookmarksSection(container: HTMLElement): void {
+  private bookmarksSection(): Section {
     const view = this.plugin.getSettingsManager().get('zettelkastenSidebar')
     const { bookmarks } = view
-    const contentEl = this.renderSection(container, {
-      name: view.bookmarksName || 'Bookmarks',
-      icon: 'bookmark',
-      collapsible: bookmarks.length > 0,
-      onOpen: bookmarks.length > 0 ? undefined : () => this.addBookmark(),
-    })
-    this.displayBookmarks(contentEl, bookmarks)
+    const name = view.bookmarksName || 'Bookmarks'
+    return {
+      id: name,
+      options: {
+        name,
+        icon: 'bookmark',
+        collapsible: bookmarks.length > 0,
+        onOpen: bookmarks.length > 0 ? undefined : () => this.addBookmark(),
+      },
+      fill: (el) => this.displayBookmarks(el, bookmarks),
+    }
   }
 
   /** Run the add-bookmark command (opens its modal) */
@@ -402,7 +621,7 @@ export class ZettelkastenSidebar extends ItemView {
     if (bookmarks.length === 0) {
       const emptyEl = container.createDiv({
         cls: 'tree-item-self',
-        text: 'No bookmarks yet. Tap to add one.',
+        text: `No bookmarks yet. ${Platform.isMobile ? 'Tap' : 'Click'} to add one.`,
       })
       emptyEl.addClass('zk-empty')
       emptyEl.addEventListener('click', (e) => {

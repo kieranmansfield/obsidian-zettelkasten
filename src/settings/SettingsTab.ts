@@ -374,12 +374,24 @@ export default class SettingsTab extends PluginSettingTab {
                 },
               ],
             },
+            dropdown(
+              'Layout',
+              `${s}.layout`,
+              { auto: 'Auto', collapsible: 'Collapsible', pages: 'Pages' },
+              'Collapsible shows sections as a tree. Pages opens a section to fill the sidebar, with a back button. Auto uses the tree on desktop and tablets, pages on phones. Right-click a section (long-press on mobile) to open it as its own panel.'
+            ),
             {
               name: 'Property groups',
               desc: 'Sections that group notes by a property you choose: themes, info types, domains…',
               action: () =>
                 new PropertyGroupsModal(this.app, this.plugin.getSettingsManager()).open(),
             },
+            text(
+              'Icon property',
+              `${s}.iconProperty`,
+              "Frontmatter property with a note's icon, e.g. a Lucide name such as brain. Leave empty for no note icons.",
+              'icon'
+            ),
             {
               type: 'page',
               name: 'Dashboard notes',

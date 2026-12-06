@@ -12,6 +12,7 @@ import { SequenceNavigatorView, VIEW_TYPE_SEQUENCE_NAVIGATOR } from './ui/Sequen
 import {
   ZettelkastenSidebar,
   VIEW_TYPE_ZETTELKASTEN,
+  VIEW_TYPE_ZETTELKASTEN_SECTION,
   revealZettelkastenSidebar,
 } from './ui/ZettelkastenSidebar'
 import { createNoteSequenceCardsViewRegistration } from './ui/NoteSequenceCardsView'
@@ -23,9 +24,10 @@ export default class ZettelkastenPlugin extends Plugin {
   async onload() {
     // Saved settings change what the sidebar shows
     this.settingsManager = new SettingsManager(this, () => {
-      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_ZETTELKASTEN)) {
-        if (leaf.view instanceof ZettelkastenSidebar) leaf.view.refresh()
-      }
+      const { workspace } = this.app
+      for (const type of [VIEW_TYPE_ZETTELKASTEN, VIEW_TYPE_ZETTELKASTEN_SECTION])
+        for (const leaf of workspace.getLeavesOfType(type))
+          if (leaf.view instanceof ZettelkastenSidebar) leaf.view.refresh()
     })
     await this.settingsManager.load()
     this.addSettingTab(new SettingsTab(this.app, this))
@@ -37,6 +39,10 @@ export default class ZettelkastenPlugin extends Plugin {
 
     // Views must be registered before Obsidian restores the workspace layout, or their tabs go blank
     this.registerView(VIEW_TYPE_ZETTELKASTEN, (leaf) => new ZettelkastenSidebar(leaf, this))
+    this.registerView(
+      VIEW_TYPE_ZETTELKASTEN_SECTION,
+      (leaf) => new ZettelkastenSidebar(leaf, this, true)
+    )
     this.registerView(
       VIEW_TYPE_NOTE_SEQUENCES,
       (leaf) => new NoteSequencesView(leaf, noteSequenceService)

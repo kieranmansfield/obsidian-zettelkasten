@@ -168,37 +168,52 @@ h1.zettelkasten-settings-title {
   align-items: center;
   justify-content: center;
   color: var(--text-accent);
-  margin-right: 10px;
+  margin-right: var(--size-4-2);
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: var(--icon-s);
+  height: var(--icon-s);
 }
 
 .zettelkasten-sidebar .zk-section-icon svg {
-  width: 18px;
-  height: 18px;
+  width: var(--icon-s);
+  height: var(--icon-s);
 }
 
-/* Enhanced section headers - bolder and more spaced */
+/* Section headings: file-explorer height, a little air between sections */
 .zettelkasten-sidebar .tree-item.nav-folder > .tree-item-self.nav-folder-title {
   display: flex;
   align-items: center;
-  margin-bottom: 4px;
-  margin-top: 8px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  min-height: 36px; /* Ensure consistent height for vertical centering */
+  margin-top: var(--size-2-1);
+  margin-bottom: 0;
+  padding-block: var(--size-4-1);
+  min-height: 28px;
 }
 
 .zettelkasten-sidebar .tree-item.nav-folder > .tree-item-self.nav-folder-title .tree-item-inner {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: var(--font-semibold);
 }
 
-/* First section should not have top margin */
+/* Value subsections inside property groups read as items, not headings */
+.zettelkasten-sidebar
+  .zk-nested
+  > .tree-item.nav-folder
+  > .tree-item-self.nav-folder-title
+  .tree-item-inner,
+.zettelkasten-sidebar
+  .zk-page
+  .tree-item.nav-folder
+  > .tree-item-self.nav-folder-title
+  .tree-item-inner {
+  font-weight: var(--font-normal);
+}
+
 .zettelkasten-sidebar > .tree-item.nav-folder:first-child > .tree-item-self.nav-folder-title {
   margin-top: 0;
-  padding-top: 4px;
+}
+
+/* A note's own icon (frontmatter), in the gutter like bookmark icons */
+.zettelkasten-sidebar .zk-note-icon {
+  color: var(--icon-color);
 }
 
 /* Ensure proper spacing for mobile */
@@ -713,8 +728,8 @@ body.is-phone .sequence-grid {
   margin-inline-start: 0 !important;
   padding-inline-start: 36px !important;
   color: var(--text-faint);
-  font-style: italic;
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
+  padding-block: var(--size-4-1);
 }
 
 /* Property groups: values nest one level deeper than sections, their notes one more */
@@ -751,4 +766,57 @@ body.is-phone .sequence-grid {
 .is-phone .zk-property-groups .setting-item-control input[type='text'] {
   flex: 1;
   font-size: var(--font-ui-medium);
+}
+
+/* Pages layout: a section's page with a back button; rows lead to deeper pages */
+.zettelkasten-sidebar .zk-page-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: var(--size-4-1) var(--size-4-2) var(--size-4-2);
+  margin-bottom: var(--size-4-1);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+}
+
+.zettelkasten-sidebar .zk-page-header .zk-section-icon {
+  margin-right: 0;
+}
+
+.zettelkasten-sidebar .zk-page-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zettelkasten-sidebar .zk-page-title.is-clickable:hover {
+  color: var(--text-accent);
+}
+
+/* Rows on a page sit at the base indent, no folding chevron */
+.zettelkasten-sidebar .zk-page .zk-chevron-hidden {
+  display: none;
+}
+
+.zettelkasten-sidebar .zk-page .zk-indent-section,
+.zettelkasten-sidebar .zk-page .zk-indent-item {
+  padding-inline-start: var(--size-4-2) !important;
+}
+
+.zettelkasten-sidebar .zk-trailing-icon {
+  display: flex;
+  margin-inline-start: auto;
+  color: var(--icon-color);
+  opacity: var(--icon-opacity);
+}
+
+/* Count and › sit together at the row's end */
+.zettelkasten-sidebar .zk-page .tree-item-flair-outer {
+  margin-inline-start: auto;
+}
+
+.zettelkasten-sidebar .zk-page .tree-item-flair-outer + .zk-trailing-icon {
+  margin-inline-start: var(--size-4-1);
 }
