@@ -18,7 +18,14 @@ import { onFileChanges } from './viewEvents'
 import { sidebarAreas, type MenuItem } from './sidebarAreas'
 import { getFileTitle, isInFolder, matchesFilter } from 'src/base/fileHelpers'
 import type { Bookmark, PropertyGroup } from 'src/base/settings'
-import { groupByProperty, hasValue, type PropertyValue } from 'src/base/propertyGroups'
+import {
+  groupByProperty,
+  hasValue,
+  nestSequences,
+  passesTypeFilter,
+  type PropertyValue,
+  type SequenceEntry,
+} from 'src/base/propertyGroups'
 import { NOTE_ORDERS, sortNotes, type NoteOrder } from 'src/base/noteOrder'
 
 export const VIEW_TYPE_ZETTELKASTEN = 'zettelkasten-view'
@@ -451,15 +458,27 @@ export class ZettelkastenSidebar extends ItemView {
       )
   }
 
-  private displayFiles(container: HTMLElement, files: TFile[]): void {
-    if (files.length === 0) {
-      // Don't display anything when there are no files
-      return
-    }
+  /**
+   * The notes as rows. With `nest` (a collapse-state key prefix), notes sit under their sequence
+   * parent, and a parent's chevron folds its descendants.
+   */
+  private displayFiles(container: HTMLElement, files: TFile[], nest?: string): void {
+    if (files.length === 0) return // nothing to display
+    const entries: SequenceEntry<TFile>[] = nest
+      ? nestSequences(files)
+      : files.map((file) => ({ file, children: [] }))
+    this.displayEntries(container, entries, 0, nest)
+  }
 
+  private displayEntries(
+    container: HTMLElement,
+    entries: SequenceEntry<TFile>[],
+    depth: number,
+    nest?: string
+  ): void {
     const activeFile = this.app.workspace.getActiveFile()
 
-    files.forEach((file) => {
+    entries.forEach(({ file, children }) => {
       const fileEl = container.createDiv({ cls: 'tree-item nav-file' })
 
       // Inner container with native Obsidian classes
@@ -467,6 +486,9 @@ export class ZettelkastenSidebar extends ItemView {
 
       // Apply native inline styles for padding (nested one level)
       fileItemSelf.addClass('zk-indent-item')
+      if (depth) fileItemSelf.setCssProps({ '--zk-depth': String(depth) })
+      if (nest !== undefined)
+        this.sequenceChevron(fileEl, fileItemSelf, file, children, depth, nest)
 
       // Set the data attributes that Obsidian's file explorer uses
       fileItemSelf.setAttribute('data-path', file.path)
@@ -543,6 +565,39 @@ export class ZettelkastenSidebar extends ItemView {
     })
   }
 
+  /** Chevron before a note's icon (a spacer for leaves, to align), folding its sequence below it */
+  private sequenceChevron(
+    fileEl: HTMLElement,
+    self: HTMLElement,
+    file: TFile,
+    children: SequenceEntry<TFile>[],
+    depth: number,
+    nest: string
+  ): void {
+    const chevron = self.createDiv({ cls: 'tree-item-icon collapse-icon zk-seq-chevron' })
+    self.prepend(chevron)
+    if (!children.length) {
+      chevron.addClass('zk-chevron-hidden')
+      return
+    }
+    setIcon(chevron, 'right-triangle')
+    const key = `seq:${nest}:${file.path}`
+    const box = fileEl.createDiv({ cls: 'tree-item-children' })
+    this.displayEntries(box, children, depth + 1, nest)
+    const apply = () => {
+      const collapsed = this.collapsedSections.has(key)
+      chevron.toggleClass('is-collapsed', collapsed)
+      box.setCssProps({ display: collapsed ? 'none' : '' })
+    }
+    apply()
+    chevron.addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (!this.collapsedSections.delete(key)) this.collapsedSections.add(key)
+      apply()
+      this.saveCollapsedSections()
+    })
+  }
+
   /** A user-defined section: one subsection per value of the property, each listing its notes */
   private groupSection(group: PropertyGroup): Section {
     const key = group.filterProperty?.trim()
@@ -550,6 +605,7 @@ export class ZettelkastenSidebar extends ItemView {
     const files = this.app.vault
       .getMarkdownFiles()
       .filter((f) => !key || !wanted || hasValue(this.app, f, key, wanted))
+      .filter((f) => passesTypeFilter(this.app, f, group))
     const values = groupByProperty(this.app, files, group.property.trim())
     const id = groupSectionId(group)
     return {
@@ -567,7 +623,8 @@ export class ZettelkastenSidebar extends ItemView {
       sub: values.map((value) => {
         const options = { ...this.valueSection(group, value), menu: this.sortMenu(id, 'title') }
         const files = this.sorted(value.files, id, 'title')
-        return { id: options.key!, options, fill: (el) => this.displayFiles(el, files) }
+        const nest = group.keepSequences ? options.key : undefined
+        return { id: options.key!, options, fill: (el) => this.displayFiles(el, files, nest) }
       }),
     }
   }

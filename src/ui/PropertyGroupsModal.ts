@@ -104,6 +104,15 @@ export class PropertyGroupsModal extends Modal {
     })
     this.renderFilter(block, group, i)
     block.addSetting((s) => {
+      s.setName('Keep sequences')
+        .setDesc(
+          'Nest each note under its parent in a folgezettel sequence (…570g under …570); a parent with notes below it gets a chevron to fold them.'
+        )
+        .addToggle((t) =>
+          t.setValue(!!group.keepSequences).onChange((on) => void this.edit(i, 'keepSequences', on))
+        )
+    })
+    block.addSetting((s) => {
       s.setName('Own panel')
         .setDesc(
           'Show this group in its own sidebar panel instead of the Zettelkasten sidebar, opened with the command "Open <name> panel"'
@@ -132,9 +141,7 @@ export class PropertyGroupsModal extends Modal {
   private renderFilter(block: SettingGroup, group: PropertyGroup, i: number): void {
     block.addSetting((s) => {
       s.setName('Only notes where')
-        .setDesc(
-          'Property that limits which notes the group includes. Leave empty for all notes.'
-        )
+        .setDesc('Property that limits which notes the group includes. Leave empty for all notes.')
         .addText((t) => {
           const set = (v: string) => void this.edit(i, 'filterProperty', v)
           t.setPlaceholder('For example: type')
@@ -145,9 +152,7 @@ export class PropertyGroupsModal extends Modal {
     })
     block.addSetting((s) => {
       s.setName('Contains')
-        .setDesc(
-          'Value that property must contain. A list matches if any item does.'
-        )
+        .setDesc('Value that property must contain. A list matches if any item does.')
         .addText((t) => {
           const set = (v: string) => void this.edit(i, 'filterValue', v)
           // Suggest the values the chosen property takes, read when the field is used
@@ -164,5 +169,36 @@ export class PropertyGroupsModal extends Modal {
           new TextSuggest(this.app, t.inputEl, values, set)
         })
     })
+    const typeList = (field: 'includeTypes' | 'excludeTypes', name: string, desc: string) =>
+      block.addSetting((s) => {
+        s.setName(name)
+          .setDesc(desc)
+          .addText((t) =>
+            t
+              .setPlaceholder('For example: zettel, literature')
+              .setValue((group[field] ?? []).join(', '))
+              .onChange(
+                (v) =>
+                  void this.edit(
+                    i,
+                    field,
+                    v
+                      .split(',')
+                      .map((x) => x.trim())
+                      .filter(Boolean)
+                  )
+              )
+          )
+      })
+    typeList(
+      'includeTypes',
+      'Only types',
+      'Comma-separated note types to show. Leave empty for any type.'
+    )
+    typeList(
+      'excludeTypes',
+      'Hide types',
+      'Comma-separated note types to never show. Wins over "Only types".'
+    )
   }
 }

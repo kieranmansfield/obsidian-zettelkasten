@@ -266,6 +266,12 @@ export interface PropertyGroup {
   /** Only notes whose `filterProperty` contains `filterValue`, e.g. type = permanent */
   filterProperty?: string
   filterValue?: string
+  /** Only notes whose `type` is one of these (empty: any type) */
+  includeTypes?: string[]
+  /** Never notes whose `type` is one of these; wins over `includeTypes` */
+  excludeTypes?: string[]
+  /** Nest each note under its parent in a sequence (Folgezettel), collapsible */
+  keepSequences?: boolean
 }
 
 /**

@@ -725,7 +725,7 @@ body.is-phone .sequence-grid {
 /* 24px base + 12px indent */
 .zettelkasten-sidebar .zk-indent-item {
   margin-inline-start: 0 !important;
-  padding-inline-start: 36px !important;
+  padding-inline-start: calc(36px + 16px * var(--zk-depth, 0)) !important;
 }
 
 .zettelkasten-sidebar .zk-empty {

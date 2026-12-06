@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { App, TFile } from 'obsidian'
-import { groupByProperty, hasValue, parseValue } from './propertyGroups'
+import {
+  groupByProperty,
+  hasValue,
+  nestSequences,
+  parseValue,
+  passesTypeFilter,
+} from './propertyGroups'
 
 // obsidian has no runtime code outside the app; fileHelpers only needs it for getAllTags
 vi.mock('obsidian', () => ({ getAllTags: () => [] }))
@@ -60,5 +66,54 @@ describe('hasValue', () => {
     expect(hasValue(app, typed('permanent-ish'), 'type', 'permanent')).toBe(false)
     expect(hasValue(app, typed(undefined), 'type', 'permanent')).toBe(false)
     expect(hasValue(app, typed('permanent'), 'type', '')).toBe(false)
+  })
+})
+
+describe('passesTypeFilter', () => {
+  const typed = (type: unknown) => note('n', { type }) as unknown as TFile
+
+  it('allows any type when both lists are empty', () => {
+    expect(passesTypeFilter(app, typed('source'), {})).toBe(true)
+    expect(passesTypeFilter(app, typed(undefined), { includeTypes: [], excludeTypes: [] })).toBe(
+      true
+    )
+  })
+
+  it('white list keeps only the listed types, list-valued types included', () => {
+    const f = { includeTypes: ['zettel', 'Literature'] }
+    expect(passesTypeFilter(app, typed('literature'), f)).toBe(true)
+    expect(passesTypeFilter(app, typed(['hub', 'zettel']), f)).toBe(true)
+    expect(passesTypeFilter(app, typed('source'), f)).toBe(false)
+    expect(passesTypeFilter(app, typed(undefined), f)).toBe(false)
+  })
+
+  it('black list drops the listed types and beats the white list', () => {
+    expect(passesTypeFilter(app, typed('daily'), { excludeTypes: ['daily'] })).toBe(false)
+    expect(passesTypeFilter(app, typed('zettel'), { excludeTypes: ['daily'] })).toBe(true)
+    expect(
+      passesTypeFilter(app, typed('zettel'), { includeTypes: ['zettel'], excludeTypes: ['zettel'] })
+    ).toBe(false)
+  })
+})
+
+describe('nestSequences', () => {
+  type N = { basename: string }
+  const shape = (es: ReturnType<typeof nestSequences<N>>): unknown[] =>
+    es.map((e) => (e.children.length ? [e.file.basename, shape(e.children)] : e.file.basename))
+  const R = '20240101000000000'
+
+  it('nests branches under their parent, children in Folgezettel order', () => {
+    const files = [`${R}a10`, R, `${R}a9`, `${R}a9b`].map((basename) => ({ basename }))
+    expect(shape(nestSequences(files))).toEqual([[R, [[`${R}a9`, [`${R}a9b`]], `${R}a10`]]])
+  })
+
+  it('uses the nearest ancestor present, so a gap does not orphan a note', () => {
+    const files = [R, `${R}a1b`].map((basename) => ({ basename }))
+    expect(shape(nestSequences(files))).toEqual([[R, [`${R}a1b`]]])
+  })
+
+  it('keeps unrelated and non-ID notes as roots in the given order', () => {
+    const files = ['Zed', `${R}a`, 'Alpha', '20240202000000000'].map((basename) => ({ basename }))
+    expect(shape(nestSequences(files))).toEqual(['Zed', `${R}a`, 'Alpha', '20240202000000000'])
   })
 })

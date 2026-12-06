@@ -1,5 +1,6 @@
 import type { App, TFile } from 'obsidian'
 import { getFileTitle } from './fileHelpers'
+import { compareZettelFiles, parentZettelId, parseZettelId } from './zettelIdOrder'
 
 /** One value of a property and the notes that carry it */
 export interface PropertyValue {
@@ -37,6 +38,51 @@ export function hasValue(app: App, file: TFile, property: string, wanted: string
     (v) =>
       names.includes(v.label.toLowerCase()) || (!!v.link && names.includes(v.link.toLowerCase()))
   )
+}
+
+/** A note and the notes of its sequence that sit under it */
+export interface SequenceEntry<T extends { basename: string }> {
+  file: T
+  children: SequenceEntry<T>[]
+}
+
+/**
+ * `files` as a forest: an ID-named note goes under its nearest ancestor that is also in `files`
+ * (so a gap in the sequence doesn't orphan it), children in Folgezettel order. Everything else is
+ * a root, in the order given.
+ */
+export function nestSequences<T extends { basename: string }>(files: T[]): SequenceEntry<T>[] {
+  const entries = new Map<string, SequenceEntry<T>>()
+  const idOf = (f: T) => parseZettelId(f.basename)?.id
+  for (const f of files) {
+    const id = idOf(f)
+    if (id && !entries.has(id)) entries.set(id, { file: f, children: [] })
+  }
+  const roots: SequenceEntry<T>[] = []
+  for (const f of files) {
+    const id = idOf(f)
+    const entry = id ? entries.get(id) : undefined
+    if (!id || !entry || entry.file !== f) {
+      roots.push({ file: f, children: [] })
+      continue
+    }
+    let parent = parentZettelId(id)
+    while (parent && !entries.has(parent)) parent = parentZettelId(parent)
+    if (parent) entries.get(parent)!.children.push(entry)
+    else roots.push(entry)
+  }
+  for (const e of entries.values()) e.children.sort((a, b) => compareZettelFiles(a.file, b.file))
+  return roots
+}
+
+/** Type white list and black list: empty include allows any type, exclude always wins */
+export function passesTypeFilter(
+  app: App,
+  file: TFile,
+  { includeTypes = [], excludeTypes = [] }: { includeTypes?: string[]; excludeTypes?: string[] }
+): boolean {
+  const is = (types: string[]) => types.some((t) => hasValue(app, file, 'type', t))
+  return !is(excludeTypes) && (includeTypes.length === 0 || is(includeTypes))
 }
 
 /** Every value `property` takes in the vault, A to Z (for autocomplete) */
