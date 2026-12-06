@@ -156,6 +156,7 @@ const DEFAULT_ZETTELKASTEN_SIDEBAR_SETTINGS: ZettelkastenSidebarSettings = {
   propertyGroups: [],
   iconProperty: 'icon',
   layout: 'auto',
+  sort: {},
 }
 
 /**

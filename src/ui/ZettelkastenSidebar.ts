@@ -19,6 +19,7 @@ import { sidebarAreas, type MenuItem } from './sidebarAreas'
 import { getFileTitle, isInFolder, matchesFilter } from 'src/base/fileHelpers'
 import type { Bookmark, PropertyGroup } from 'src/base/settings'
 import { groupByProperty, hasValue, type PropertyValue } from 'src/base/propertyGroups'
+import { NOTE_ORDERS, sortNotes, type NoteOrder } from 'src/base/noteOrder'
 
 export const VIEW_TYPE_ZETTELKASTEN = 'zettelkasten-view'
 /** One sidebar section in its own panel */
@@ -78,6 +79,8 @@ interface SectionOptions {
   count?: number
   /** Icon at the end of the heading (pages: a chevron to the section's page) */
   trailingIcon?: string
+  /** Fills the heading's right-click menu (and the page header's sort button) */
+  menu?: (menu: Menu) => void
 }
 
 /** A sidebar section: its heading, and its subsections and/or content */
@@ -277,10 +280,43 @@ export class ZettelkastenSidebar extends ItemView {
     }
     setIcon(header.createDiv({ cls: 'zk-section-icon' }), section.options.icon)
     const title = header.createDiv({ cls: 'zk-page-title', text: section.options.name })
-    const { onOpen } = section.options
+    const { onOpen, menu } = section.options
     if (onOpen) {
       title.addClass('is-clickable')
       title.addEventListener('click', onOpen)
+    }
+    if (menu) {
+      const sort = header.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': 'Sort' } })
+      setIcon(sort, 'arrow-up-narrow-wide')
+      sort.addEventListener('click', (e) => showMenu(e, menu))
+    }
+  }
+
+  /** The section's note order: the one the user picked, else its default */
+  private order(id: string, fallback: NoteOrder): NoteOrder {
+    return this.plugin.getSettingsManager().get('zettelkastenSidebar').sort[id] ?? fallback
+  }
+
+  private sorted(files: TFile[], id: string, fallback: NoteOrder): TFile[] {
+    return sortNotes(files, this.order(id, fallback), (f) => getFileTitle(this.app, f))
+  }
+
+  /** "Sort by" items for a section, the current order checked */
+  private sortMenu(id: string, fallback: NoteOrder): (menu: Menu) => void {
+    const settings = this.plugin.getSettingsManager()
+    const current = this.order(id, fallback)
+    return (menu) => {
+      for (const [order, label] of Object.entries(NOTE_ORDERS) as [NoteOrder, string][])
+        menu.addItem((item) =>
+          item
+            .setTitle(label)
+            .setSection('sort')
+            .setChecked(order === current)
+            .onClick(() => {
+              const sort = { ...settings.get('zettelkastenSidebar').sort, [id]: order }
+              void settings.setPath('zettelkastenSidebar.sort', sort)
+            })
+        )
     }
   }
 
@@ -366,6 +402,12 @@ export class ZettelkastenSidebar extends ItemView {
       e.stopPropagation()
       action()
     }
+    const { menu } = section
+    if (menu)
+      headerEl.addEventListener('contextmenu', (e) => {
+        e.preventDefault()
+        showMenu(e, menu)
+      })
     chevronEl.addEventListener('click', onClick(toggle))
     iconEl.addEventListener('click', onClick(toggle))
     nameEl.addEventListener('click', onClick(open))
@@ -377,7 +419,9 @@ export class ZettelkastenSidebar extends ItemView {
   }
 
   private areaSection(item: MenuItem): Section {
-    const files = item.showFiles ? this.getFilesForItem(item) : []
+    const files = item.showFiles
+      ? this.sorted(this.getFilesForItem(item), item.name, 'modified')
+      : []
     const dashboard = item.dashboardNote ? this.app.vault.getFileByPath(item.dashboardNote) : null
     return {
       id: item.name,
@@ -390,12 +434,12 @@ export class ZettelkastenSidebar extends ItemView {
         onOpen: dashboard
           ? () => void this.app.workspace.getLeaf(false).openFile(dashboard)
           : undefined,
+        menu: files.length ? this.sortMenu(item.name, 'modified') : undefined,
       },
       fill: files.length ? (el) => this.displayFiles(el, files) : undefined,
     }
   }
 
-  /** The area's notes, most recently modified first */
   private getFilesForItem(item: MenuItem): TFile[] {
     return this.app.vault
       .getMarkdownFiles()
@@ -405,7 +449,6 @@ export class ZettelkastenSidebar extends ItemView {
           (item.matches?.(file) ?? true) &&
           (!item.filterTag || matchesFilter(this.app, file, item.filterTag))
       )
-      .sort((a, b) => b.stat.mtime - a.stat.mtime)
   }
 
   private displayFiles(container: HTMLElement, files: TFile[]): void {
@@ -518,10 +561,13 @@ export class ZettelkastenSidebar extends ItemView {
         icon: group.icon || 'tags',
         collapsible: values.length > 0,
         count: values.length,
+        menu: values.length ? this.sortMenu(id, 'title') : undefined,
       },
+      // A value's notes follow the group's order; its menu sorts the whole group
       sub: values.map((value) => {
-        const options = this.valueSection(group, value)
-        return { id: options.key!, options, fill: (el) => this.displayFiles(el, value.files) }
+        const options = { ...this.valueSection(group, value), menu: this.sortMenu(id, 'title') }
+        const files = this.sorted(value.files, id, 'title')
+        return { id: options.key!, options, fill: (el) => this.displayFiles(el, files) }
       }),
     }
   }
@@ -671,4 +717,10 @@ function headerParts(
     parts.push(flair)
   }
   return Platform.isMobile ? [...parts, chevronEl] : [chevronEl, ...parts]
+}
+
+function showMenu(e: MouseEvent, fill: (menu: Menu) => void): void {
+  const menu = new Menu()
+  fill(menu)
+  menu.showAtMouseEvent(e)
 }

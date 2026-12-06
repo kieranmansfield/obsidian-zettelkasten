@@ -1,3 +1,4 @@
+import type { NoteOrder } from './noteOrder'
 /**
  * Plugin Settings
  *
@@ -499,6 +500,13 @@ export interface ZettelkastenSidebarSettings {
    * @default "auto"
    */
   layout: 'auto' | 'collapsible' | 'pages'
+
+  /**
+   * Note order per section id, set from the section's menu; unset sections keep their default
+   * (areas newest first, property groups by title)
+   * @default {}
+   */
+  sort: Record<string, NoteOrder>
 }
 
 /**
