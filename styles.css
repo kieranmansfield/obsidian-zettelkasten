@@ -804,9 +804,13 @@ body.is-phone .sequence-grid {
   display: none;
 }
 
-.zettelkasten-sidebar.zk-pages .zk-indent-section,
-.zettelkasten-sidebar.zk-pages .zk-indent-item {
+.zettelkasten-sidebar.zk-pages .zk-indent-section {
   padding-inline-start: var(--size-4-2) !important;
+}
+
+/* Notes and bookmarks keep the left gutter their icons sit in */
+.zettelkasten-sidebar.zk-pages .zk-indent-item {
+  padding-inline-start: var(--size-4-8) !important;
 }
 
 .zettelkasten-sidebar .zk-trailing-icon {
