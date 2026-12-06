@@ -258,6 +258,8 @@ export class ZettelkastenSidebar extends ItemView {
     this.renderSection(page, {
       ...section.options,
       collapsible: false,
+      // No data-path: folder-note plugins catch clicks on folder rows that have one
+      path: undefined,
       trailingIcon: opens ? 'chevron-right' : undefined,
       onOpen: opens ? () => this.goTo([...this.pagePath, section.id]) : section.options.onOpen,
     })
