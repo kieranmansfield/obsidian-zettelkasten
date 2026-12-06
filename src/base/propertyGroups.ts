@@ -104,10 +104,29 @@ function groupKey(app: App, value: { label: string; link: string | null }, from:
  * The values `property` takes across `files`, A to Z, each with its notes by title.
  * Values match without regard to case; list properties put a note under each of their values.
  */
-export function groupByProperty(app: App, files: TFile[], property: string): PropertyValue[] {
+/** A web address's site, without `www.`; null for anything else */
+function siteOf(value: string): string | null {
+  try {
+    const url = new URL(value)
+    return /^https?:$/.test(url.protocol) ? url.hostname.replace(/^www\./, '') : null
+  } catch {
+    return null
+  }
+}
+
+export function groupByProperty(
+  app: App,
+  files: TFile[],
+  property: string,
+  bySite = false
+): PropertyValue[] {
   const groups = new Map<string, PropertyValue>()
+  const site = (v: { label: string; link: string | null }) => {
+    const host = bySite && !v.link && siteOf(v.label)
+    return host ? { label: host, link: null } : v
+  }
   for (const file of files) {
-    for (const value of valuesOf(app, file, property)) {
+    for (const value of valuesOf(app, file, property).map(site)) {
       const key = groupKey(app, value, file)
       const group = groups.get(key) ?? { ...value, files: [] }
       if (!group.files.includes(file)) group.files.push(file)

@@ -47,6 +47,22 @@ describe('groupByProperty', () => {
     ])
   })
 
+  it('groups web addresses by site when asked, leaving links and text alone', () => {
+    const sourced = [
+      note('a', { sources: ['https://www.goodreads.com/book/1', '[[Highlights]]'] }),
+      note('b', { sources: 'https://goodreads.com/book/2' }),
+      note('c', { sources: 'A book' }),
+    ] as unknown as TFile[]
+    const labels = (bySite: boolean) =>
+      groupByProperty(app, sourced, 'sources', bySite).map((g) => [g.label, g.files.length])
+    expect(labels(true)).toEqual([
+      ['A book', 1],
+      ['goodreads.com', 2],
+      ['Highlights', 1],
+    ])
+    expect(labels(false)).toHaveLength(4)
+  })
+
   it('returns nothing for a property no note has', () => {
     expect(groupByProperty(app, files as unknown as TFile[], 'missing')).toEqual([])
   })

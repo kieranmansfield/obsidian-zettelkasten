@@ -104,6 +104,22 @@ export class PropertyGroupsModal extends Modal {
     })
     this.renderFilter(block, group, i)
     block.addSetting((s) => {
+      s.setName('Zettelkasten notes only')
+        .setDesc('Only notes in the inbox, literature, slip-box and projects folders')
+        .addToggle((t) =>
+          t
+            .setValue(!!group.zettelkastenOnly)
+            .onChange((on) => void this.edit(i, 'zettelkastenOnly', on))
+        )
+    })
+    block.addSetting((s) => {
+      s.setName('Group links by website')
+        .setDesc('Web addresses become their site, so every goodreads.com link shares one value')
+        .addToggle((t) =>
+          t.setValue(!!group.bySite).onChange((on) => void this.edit(i, 'bySite', on))
+        )
+    })
+    block.addSetting((s) => {
       s.setName('Keep sequences')
         .setDesc(
           'Nest each note under its parent in a folgezettel sequence (…570g under …570); a parent with notes below it gets a chevron to fold them.'

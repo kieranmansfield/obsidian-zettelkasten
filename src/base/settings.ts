@@ -266,6 +266,10 @@ export interface PropertyGroup {
   /** Only notes whose `filterProperty` contains `filterValue`, e.g. type = permanent */
   filterProperty?: string
   filterValue?: string
+  /** URL values group under their website (`https://www.goodreads.com/…` → goodreads.com) */
+  bySite?: boolean
+  /** Only notes in the Zettelkasten's own folders (inbox, literature, slip-box, projects) */
+  zettelkastenOnly?: boolean
   /** Only notes whose `type` is one of these (empty: any type) */
   includeTypes?: string[]
   /** Never notes whose `type` is one of these; wins over `includeTypes` */

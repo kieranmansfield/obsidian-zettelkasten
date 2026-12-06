@@ -602,11 +602,13 @@ export class ZettelkastenSidebar extends ItemView {
   private groupSection(group: PropertyGroup): Section {
     const key = group.filterProperty?.trim()
     const wanted = group.filterValue?.trim()
+    const folders = group.zettelkastenOnly ? this.zettelkastenFolders() : null
     const files = this.app.vault
       .getMarkdownFiles()
+      .filter((f) => !folders || folders.some((folder) => isInFolder(f.path, folder)))
       .filter((f) => !key || !wanted || hasValue(this.app, f, key, wanted))
       .filter((f) => passesTypeFilter(this.app, f, group))
-    const values = groupByProperty(this.app, files, group.property.trim())
+    const values = groupByProperty(this.app, files, group.property.trim(), group.bySite)
     const id = groupSectionId(group)
     return {
       id,
@@ -627,6 +629,17 @@ export class ZettelkastenSidebar extends ItemView {
         return { id: options.key!, options, fill: (el) => this.displayFiles(el, files, nest) }
       }),
     }
+  }
+
+  /** The inbox, literature, slip-box and projects folders */
+  private zettelkastenFolders(): string[] {
+    const s = this.plugin.getSettingsManager()
+    return [
+      s.get('fleeting').folder,
+      s.get('literature').folder,
+      s.get('zettel').defaultFolder,
+      s.get('projects').folder,
+    ].flatMap((f) => (f?.trim() ? [f.trim()] : []))
   }
 
   /** A property value's subsection; a linked value (e.g. a theme note) opens its note */
