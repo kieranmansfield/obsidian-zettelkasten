@@ -185,8 +185,13 @@ h1.zettelkasten-settings-title {
   align-items: center;
   margin-top: var(--size-2-1);
   margin-bottom: 0;
-  padding-block: var(--size-4-1);
-  min-height: 28px;
+  padding-block: var(--size-4-2);
+  min-height: 34px;
+}
+
+/* Notes and bookmarks: a little more air than the file explorer */
+.zettelkasten-sidebar .tree-item-self.nav-file-title {
+  padding-block: var(--size-2-3);
 }
 
 .zettelkasten-sidebar .tree-item.nav-folder > .tree-item-self.nav-folder-title .tree-item-inner {
@@ -199,8 +204,7 @@ h1.zettelkasten-settings-title {
   > .tree-item.nav-folder
   > .tree-item-self.nav-folder-title
   .tree-item-inner,
-.zettelkasten-sidebar
-  .zk-page
+.zettelkasten-sidebar.zk-pages
   .tree-item.nav-folder
   > .tree-item-self.nav-folder-title
   .tree-item-inner {
@@ -796,12 +800,12 @@ body.is-phone .sequence-grid {
 }
 
 /* Rows on a page sit at the base indent, no folding chevron */
-.zettelkasten-sidebar .zk-page .zk-chevron-hidden {
+.zettelkasten-sidebar.zk-pages .zk-chevron-hidden {
   display: none;
 }
 
-.zettelkasten-sidebar .zk-page .zk-indent-section,
-.zettelkasten-sidebar .zk-page .zk-indent-item {
+.zettelkasten-sidebar.zk-pages .zk-indent-section,
+.zettelkasten-sidebar.zk-pages .zk-indent-item {
   padding-inline-start: var(--size-4-2) !important;
 }
 
@@ -813,10 +817,10 @@ body.is-phone .sequence-grid {
 }
 
 /* Count and › sit together at the row's end */
-.zettelkasten-sidebar .zk-page .tree-item-flair-outer {
+.zettelkasten-sidebar.zk-pages .tree-item-flair-outer {
   margin-inline-start: auto;
 }
 
-.zettelkasten-sidebar .zk-page .tree-item-flair-outer + .zk-trailing-icon {
+.zettelkasten-sidebar.zk-pages .tree-item-flair-outer + .zk-trailing-icon {
   margin-inline-start: var(--size-4-1);
 }

@@ -260,6 +260,8 @@ export interface PropertyGroup {
   property: string
   /** Lucide icon name for the section heading */
   icon: string
+  /** In its own sidebar panel (opened by an "Open … panel" command) instead of the sidebar */
+  panel?: boolean
 }
 
 /**

@@ -28,7 +28,11 @@ export class PropertyGroupsModal extends Modal {
   }
 
   /** Save one field of one group without redrawing, so typing keeps focus */
-  private async edit(i: number, field: keyof PropertyGroup, value: string): Promise<void> {
+  private async edit<K extends keyof PropertyGroup>(
+    i: number,
+    field: K,
+    value: PropertyGroup[K]
+  ): Promise<void> {
     const groups = this.groups()
     groups[i] = { ...groups[i], [field]: value }
     await this.save(groups)
@@ -96,6 +100,15 @@ export class PropertyGroupsModal extends Modal {
             }
           })
         })
+    })
+    block.addSetting((s) => {
+      s.setName('Own panel')
+        .setDesc(
+          'Show this group in its own sidebar panel instead of the Zettelkasten sidebar, opened with the command "Open <name> panel"'
+        )
+        .addToggle((t) =>
+          t.setValue(!!group.panel).onChange((on) => void this.edit(i, 'panel', on))
+        )
     })
     block.addSetting((s) => {
       s.setName('Icon').setDesc('Lucide icon name')

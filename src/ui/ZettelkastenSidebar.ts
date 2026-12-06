@@ -24,6 +24,28 @@ export const VIEW_TYPE_ZETTELKASTEN = 'zettelkasten-view'
 /** One sidebar section in its own panel */
 export const VIEW_TYPE_ZETTELKASTEN_SECTION = 'zettelkasten-section-view'
 
+export const groupSectionId = (group: PropertyGroup) => `group:${group.name}`
+
+/** Open a section's panel as a tab in the left sidebar, or reveal it if it is open */
+export async function openSectionPanel(workspace: Workspace, id: string): Promise<void> {
+  const open = workspace
+    .getLeavesOfType(VIEW_TYPE_ZETTELKASTEN_SECTION)
+    .find((leaf) => leaf.getViewState().state?.section === id)
+  const leaf = open ?? workspace.getLeftLeaf(false)
+  if (!leaf) return
+  if (!open)
+    await leaf.setViewState({ type: VIEW_TYPE_ZETTELKASTEN_SECTION, state: { section: id } })
+  await workspace.revealLeaf(leaf)
+}
+
+/** Close the section panels whose section isn't in `keep` */
+export function closePanelsExcept(workspace: Workspace, keep: Set<string>): void {
+  for (const leaf of workspace.getLeavesOfType(VIEW_TYPE_ZETTELKASTEN_SECTION)) {
+    const id = leaf.getViewState().state?.section
+    if (typeof id !== 'string' || !keep.has(id)) leaf.detach()
+  }
+}
+
 /** Open or focus the sidebar in the left dock, first moving it there if mobile put it elsewhere */
 export async function revealZettelkastenSidebar(workspace: Workspace): Promise<void> {
   for (const leaf of workspace.getLeavesOfType(VIEW_TYPE_ZETTELKASTEN)) {
@@ -56,8 +78,6 @@ interface SectionOptions {
   count?: number
   /** Icon at the end of the heading (pages: a chevron to the section's page) */
   trailingIcon?: string
-  /** Right-click / long-press menu on the heading */
-  menu?: (menu: Menu) => void
 }
 
 /** A sidebar section: its heading, and its subsections and/or content */
@@ -66,6 +86,8 @@ interface Section {
   options: SectionOptions
   sub?: Section[]
   fill?: (el: HTMLElement) => void
+  /** Shown in its own panel instead of the sidebar (property groups) */
+  panel?: boolean
 }
 
 /**
@@ -135,6 +157,7 @@ export class ZettelkastenSidebar extends ItemView {
     // Add specific class for scoping CSS and native file explorer structure
     container.addClass('zettelkasten-sidebar')
     container.addClass('nav-files-container')
+    container.removeClass('zk-pages') // re-added by the pages layout
     this.renderContent(container)
   }
 
@@ -164,47 +187,12 @@ export class ZettelkastenSidebar extends ItemView {
     this.refresh()
   }
 
-  onPaneMenu(menu: Menu, source: string): void {
-    super.onPaneMenu(menu, source)
-    if (this.isPanel) menu.addItem((i) => this.backToSidebarItem(i))
-  }
-
   async onOpen(): Promise<void> {
     this.refresh()
   }
 
   private panelSection(): Section | undefined {
     return this.sections().find((s) => s.id === this.sectionId)
-  }
-
-  /** Ids of the sections open in their own panels */
-  private panelIds(): Set<string> {
-    return new Set(
-      this.app.workspace
-        .getLeavesOfType(VIEW_TYPE_ZETTELKASTEN_SECTION)
-        .map((leaf) => leaf.getViewState().state?.section)
-        .filter((id): id is string => typeof id === 'string')
-    )
-  }
-
-  /** Move a section into its own tab in the left sidebar, or reveal it there */
-  private async openPanel(id: string): Promise<void> {
-    const { workspace } = this.app
-    const open = workspace
-      .getLeavesOfType(VIEW_TYPE_ZETTELKASTEN_SECTION)
-      .find((leaf) => leaf.getViewState().state?.section === id)
-    const leaf = open ?? workspace.getLeftLeaf(false)
-    if (!leaf) return
-    if (!open)
-      await leaf.setViewState({ type: VIEW_TYPE_ZETTELKASTEN_SECTION, state: { section: id } })
-    await workspace.revealLeaf(leaf)
-  }
-
-  private backToSidebarItem(item: ObsidianMenuItem): void {
-    item
-      .setTitle('Move back to the sidebar')
-      .setIcon('undo-2')
-      .onClick(() => this.leaf.detach())
   }
 
   private usesPages(): boolean {
@@ -214,33 +202,15 @@ export class ZettelkastenSidebar extends ItemView {
 
   private renderContent(container: HTMLElement): void {
     const all = this.sections()
-    const inPanels = this.panelIds()
     const roots = this.isPanel
       ? all.filter((s) => s.id === this.sectionId)
-      : all.filter((s) => !inPanels.has(s.id))
+      : all.filter((s) => !s.panel)
     if (this.isPanel && !roots.length) {
-      container.createDiv({ cls: 'pane-empty', text: 'This section is no longer in the sidebar.' })
+      container.createDiv({ cls: 'pane-empty', text: 'This group no longer has its own panel.' })
       return
     }
-    const withMenu = roots.map((s) => ({
-      ...s,
-      options: { ...s.options, menu: this.panelMenu(s) },
-    }))
-    if (this.usesPages()) this.renderPages(container, withMenu)
-    else this.renderTree(container, withMenu)
-  }
-
-  /** Top-level headings: open the section as a panel, or (in a panel) move it back */
-  private panelMenu(section: Section): ((menu: Menu) => void) | undefined {
-    if (this.isPanel) return (menu) => menu.addItem((i) => this.backToSidebarItem(i))
-    if (!section.sub && !section.fill) return undefined
-    return (menu) =>
-      menu.addItem((i) =>
-        i
-          .setTitle('Open as panel')
-          .setIcon('panel-left')
-          .onClick(() => void this.openPanel(section.id))
-      )
+    if (this.usesPages()) this.renderPages(container, roots)
+    else this.renderTree(container, roots)
   }
 
   /** Collapsible layout: every section a heading, its subsections and notes nested below */
@@ -259,9 +229,12 @@ export class ZettelkastenSidebar extends ItemView {
   private renderPages(container: HTMLElement, roots: Section[]): void {
     const current = this.openPage(roots)
     if (current) this.renderPageHeader(container, current, this.pagePath.length > 0)
-    const page = container.createDiv({ cls: 'zk-page' })
-    for (const section of current ? (current.sub ?? []) : roots) this.renderPageRow(page, section)
-    current?.fill?.(page)
+    // Rows go straight into the container: a wrapper div would let folder-colour snippets
+    // (`.nav-files-container > div > .nav-folder`) style them as root folders
+    container.addClass('zk-pages')
+    for (const section of current ? (current.sub ?? []) : roots)
+      this.renderPageRow(container, section)
+    current?.fill?.(container)
   }
 
   /** Follow `pagePath` as far as it still leads (sections come and go); undefined is the top page */
@@ -307,21 +280,11 @@ export class ZettelkastenSidebar extends ItemView {
       title.addClass('is-clickable')
       title.addEventListener('click', onOpen)
     }
-    if (section.options.menu) this.addMenu(header, section.options.menu)
   }
 
   private goTo(path: string[]): void {
     this.pagePath = path
     this.refresh()
-  }
-
-  private addMenu(el: HTMLElement, fill: (menu: Menu) => void): void {
-    el.addEventListener('contextmenu', (e) => {
-      e.preventDefault()
-      const menu = new Menu()
-      fill(menu)
-      menu.showAtMouseEvent(e)
-    })
   }
 
   /** Every enabled section, in sidebar order */
@@ -380,7 +343,6 @@ export class ZettelkastenSidebar extends ItemView {
     headerEl.append(...headerParts(headerEl, chevronEl, iconEl, nameEl, section.count))
     if (section.trailingIcon)
       setIcon(headerEl.createDiv({ cls: 'zk-trailing-icon' }), section.trailingIcon)
-    if (section.menu) this.addMenu(headerEl, section.menu)
 
     const contentEl = itemEl.createDiv({ cls: 'tree-item-children nav-folder-children' })
     const setCollapsed = (value: boolean) => {
@@ -543,9 +505,10 @@ export class ZettelkastenSidebar extends ItemView {
       this.app.vault.getMarkdownFiles(),
       group.property.trim()
     )
-    const id = `group:${group.name}`
+    const id = groupSectionId(group)
     return {
       id,
+      panel: group.panel,
       options: {
         name: group.name,
         key: id,
