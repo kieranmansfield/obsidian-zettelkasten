@@ -1,7 +1,7 @@
 {
   "name": "obsidian-zettelkasten",
   "packageManager": "pnpm@11.17.0",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Bring Zettelkasten note-taking methods to Obsidian.",
   "main": "main.js",
   "repository": {
