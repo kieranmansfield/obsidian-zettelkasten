@@ -14,7 +14,7 @@ export default [
       'tsconfig.json',
     ],
   },
-  eslint.configs.recommended,
+  { ...eslint.configs.recommended, files: ['**/*.{js,mjs,cjs,ts,tsx}'] },
   ...tseslint.configs.recommendedTypeChecked.map((config) => ({
     ...config,
     files: ['**/*.ts', '**/*.tsx'],

@@ -32,7 +32,7 @@ export class CreateNoteWithSuggestModal extends ZettelSuggester {
       done = true
       this.close()
       // Let the modal close before creating or opening the note
-      activeWindow.setTimeout(() => (picked ? onOpenExisting(picked.file) : onCreate(title)), 50)
+      window.setTimeout(() => (picked ? onOpenExisting(picked.file) : onCreate(title)), 50)
       return false
     })
   }
