@@ -418,10 +418,8 @@ export class ZettelkastenSidebar extends ItemView {
     chevronEl.addEventListener('click', onClick(toggle))
     iconEl.addEventListener('click', onClick(toggle))
     nameEl.addEventListener('click', onClick(open))
-    // Clicks on the heading's padding and gaps
-    headerEl.addEventListener('click', (e) => {
-      if (e.target === headerEl) onClick(open)(e)
-    })
+    // Everything else on the heading (padding, count, page arrow) opens it
+    headerEl.addEventListener('click', onClick(open))
     return contentEl
   }
 
