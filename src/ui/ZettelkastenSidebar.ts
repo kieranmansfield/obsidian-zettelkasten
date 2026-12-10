@@ -359,7 +359,7 @@ export class ZettelkastenSidebar extends ItemView {
   }
 
   /**
-   * A section heading in file-explorer style (chevron, icon, name; mobile puts the chevron last)
+   * A section heading in file-explorer style (chevron, icon, name)
    * and its children container, collapsed state kept per section name
    */
   private renderSection(container: HTMLElement, section: SectionOptions): HTMLElement {
@@ -772,7 +772,7 @@ export class ZettelkastenSidebar extends ItemView {
   }
 }
 
-/** Heading parts in display order: mobile puts the chevron last; the count goes after the name */
+/** Heading parts in display order, as the file explorer has them: chevron, icon, name, count */
 function headerParts(
   headerEl: HTMLElement,
   chevronEl: HTMLElement,
@@ -786,7 +786,7 @@ function headerParts(
     flair.createSpan({ cls: 'tree-item-flair', text: String(count) })
     parts.push(flair)
   }
-  return Platform.isMobile ? [...parts, chevronEl] : [chevronEl, ...parts]
+  return [chevronEl, ...parts]
 }
 
 function showMenu(e: MouseEvent, fill: (menu: Menu) => void): void {

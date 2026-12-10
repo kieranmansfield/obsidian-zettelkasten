@@ -179,22 +179,32 @@ h1.zettelkasten-settings-title {
   height: var(--icon-s);
 }
 
-/* Section headings: file-explorer height, a little air between sections */
 .zettelkasten-sidebar .tree-item.nav-folder > .tree-item-self.nav-folder-title {
   display: flex;
   align-items: center;
+}
+
+/* Section headings on desktop: a little air between sections (mobile keeps the explorer's rows) */
+body:not(.is-mobile)
+  .zettelkasten-sidebar
+  .tree-item.nav-folder
+  > .tree-item-self.nav-folder-title {
   margin-top: var(--size-2-1);
   margin-bottom: 0;
   padding-block: var(--size-4-2);
   min-height: 34px;
 }
 
-/* Notes and bookmarks: a little more air than the file explorer */
-.zettelkasten-sidebar .tree-item-self.nav-file-title {
+/* Notes and bookmarks on desktop: a little more air than the file explorer */
+body:not(.is-mobile) .zettelkasten-sidebar .tree-item-self.nav-file-title {
   padding-block: var(--size-2-3);
 }
 
-.zettelkasten-sidebar .tree-item.nav-folder > .tree-item-self.nav-folder-title .tree-item-inner {
+body:not(.is-mobile)
+  .zettelkasten-sidebar
+  .tree-item.nav-folder
+  > .tree-item-self.nav-folder-title
+  .tree-item-inner {
   font-weight: var(--font-semibold);
 }
 
@@ -218,98 +228,6 @@ h1.zettelkasten-settings-title {
 /* A note's own icon (frontmatter), in the gutter like bookmark icons */
 .zettelkasten-sidebar .zk-note-icon {
   color: var(--icon-color);
-}
-
-/* Ensure proper spacing for mobile */
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title {
-  min-height: 44px !important; /* iOS recommended touch target - override desktop */
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 0 !important;
-  justify-content: flex-start !important;
-}
-
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-file-title,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-file-title {
-  min-height: 44px; /* iOS recommended touch target */
-  display: flex;
-  align-items: center;
-}
-
-/* Mobile font sizes: items and section headers share one base size, headers slightly larger */
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-file-title .tree-item-inner,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-file-title .tree-item-inner {
-  font-size: var(--nav-item-size, var(--font-ui-small));
-}
-
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-inner,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-inner {
-  font-size: calc(var(--nav-item-size, var(--font-ui-small)) * 1.1);
-}
-
-/* Move chevron to the right on mobile */
-/* Use CSS to reposition regardless of DOM order */
-
-/* Mobile screens - force chevron to right with absolute positioning */
-@media (max-width: 768px), (hover: none), (pointer: coarse) {
-  .zettelkasten-sidebar .tree-item-self.nav-folder-title {
-    position: relative !important;
-    padding-right: 40px !important;
-  }
-
-  .zettelkasten-sidebar .tree-item-self.nav-folder-title .collapse-icon,
-  .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-icon.collapse-icon {
-    position: absolute !important;
-    right: 8px !important;
-    left: auto !important;
-    margin: 0 !important;
-  }
-
-  .zettelkasten-sidebar .tree-item-self.nav-folder-title .zk-section-icon {
-    position: relative !important;
-    left: auto !important;
-    margin-right: 8px !important;
-  }
-
-  .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-inner {
-    position: relative !important;
-    flex: 1 !important;
-    margin: 0 !important;
-  }
-}
-
-/* Class-based mobile detection (backup) */
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title,
-body.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title,
-body.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title {
-  position: relative !important;
-  padding-right: 40px !important;
-}
-
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title .collapse-icon,
-.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-icon.collapse-icon,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title .collapse-icon,
-.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-icon.collapse-icon,
-body.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title .collapse-icon,
-body.is-mobile .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-icon.collapse-icon,
-body.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title .collapse-icon,
-body.is-phone .zettelkasten-sidebar .tree-item-self.nav-folder-title .tree-item-icon.collapse-icon {
-  position: absolute !important;
-  right: 8px !important;
-  left: auto !important;
-  margin: 0 !important;
-}
-
-/* Remove hover effects on mobile, use active state instead */
-.is-mobile .zettelkasten-sidebar .tree-item-self:hover {
-  background-color: transparent;
-}
-
-.is-mobile .zettelkasten-sidebar .tree-item-self:active {
-  background-color: var(--background-modifier-hover);
 }
 
 /* Disable double-tap delay on all clickable elements */
@@ -799,13 +717,9 @@ body.is-phone .sequence-grid {
   color: var(--text-accent);
 }
 
-/* Rows on a page sit at the base indent, no folding chevron */
+/* Rows on a page: no folding chevron; the icon sits where the file explorer's icons do */
 .zettelkasten-sidebar.zk-pages .zk-chevron-hidden {
   display: none;
-}
-
-.zettelkasten-sidebar.zk-pages .zk-indent-section {
-  padding-inline-start: var(--size-4-2) !important;
 }
 
 /* Notes and bookmarks keep the left gutter their icons sit in */
